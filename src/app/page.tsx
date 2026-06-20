@@ -79,7 +79,7 @@ export default function OpeningScreen() {
           }
 
           const isPunct = ".,:;!?".includes(char);
-          const delay = isPunct ? 140 : char === " " ? 65 : 38 + Math.random() * 22;
+          const delay = isPunct ? 320 : char === " " ? 140 : 90 + Math.random() * 30;
           setTimeout(typeNext, delay);
         };
 

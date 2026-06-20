@@ -68,7 +68,7 @@ export default function WelcomePage() {
             cursor: "pointer",
           }}
         >
-          Get Started
+          Let's begin.
         </button>
       </div>
     </main>
