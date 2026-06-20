@@ -34,6 +34,8 @@ function BreakContent() {
   const [sessionCount, setSessionCount] = useState(0);
   const [resetNote, setResetNote] = useState("");
   const [showFirstMsg, setShowFirstMsg] = useState(isFirstSession);
+  const [selectedActivity, setSelectedActivity] = useState<string | null>(null);
+  const [showBreakAlert, setShowBreakAlert] = useState(false);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
@@ -53,6 +55,12 @@ function BreakContent() {
     const t = setTimeout(() => setShowFirstMsg(false), 2000);
     return () => clearTimeout(t);
   }, [isFirstSession]);
+
+  useEffect(() => {
+    if (breakSeconds === 300) {
+      setShowBreakAlert(true);
+    }
+  }, [breakSeconds]);
 
   function handleBackToFocus() {
     const params = new URLSearchParams();
@@ -177,37 +185,62 @@ function BreakContent() {
             maxWidth: "320px",
           }}
         >
-          {SUGGESTIONS.map((s) => (
-            <div
-              key={s}
-              style={{
-                padding: "8px 12px",
-                borderRadius: "var(--ff-radius-pill)",
-                background: "var(--ff-stone-100)",
-                color: "var(--ff-ink-muted)",
-                fontFamily: "var(--ff-font-body)",
-                fontSize: "12px",
-                textAlign: "center",
-              }}
-            >
-              {s}
-            </div>
-          ))}
+          {SUGGESTIONS.map((s) => {
+            const isSelected = selectedActivity === s;
+            return (
+              <button
+                key={s}
+                onClick={() => setSelectedActivity(isSelected ? null : s)}
+                style={{
+                  padding: "8px 12px",
+                  borderRadius: "var(--ff-radius-pill)",
+                  background: isSelected ? "var(--ff-ocean-100)" : "var(--ff-stone-100)",
+                  color: isSelected ? "var(--ff-ocean-600)" : "var(--ff-ink-muted)",
+                  border: `1px solid ${isSelected ? "var(--ff-ocean-400)" : "transparent"}`,
+                  fontFamily: "var(--ff-font-body)",
+                  fontSize: "12px",
+                  textAlign: "center",
+                  cursor: "pointer",
+                  minHeight: "44px",
+                  transition: "background var(--ff-ease-micro), color var(--ff-ease-micro), border-color var(--ff-ease-micro)",
+                }}
+              >
+                {s}
+              </button>
+            );
+          })}
         </div>
 
         {/* Break timer */}
-        <p
-          style={{
-            fontFamily: "var(--ff-font-body)",
-            fontSize: "32px",
-            fontWeight: 300,
-            color: "var(--ff-ink)",
-            margin: 0,
-            letterSpacing: "-0.02em",
-          }}
-        >
-          {formatBreakTime(breakSeconds)}
-        </p>
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "var(--ff-space-2)" }}>
+          <p
+            style={{
+              fontFamily: "var(--ff-font-body)",
+              fontSize: "32px",
+              fontWeight: 300,
+              color: showBreakAlert ? "var(--ff-ocean-600)" : "var(--ff-ink)",
+              margin: 0,
+              letterSpacing: "-0.02em",
+              transition: "color 400ms ease",
+            }}
+          >
+            {formatBreakTime(breakSeconds)}
+          </p>
+          {showBreakAlert && (
+            <p
+              style={{
+                fontFamily: "var(--ff-font-body)",
+                fontSize: "13px",
+                color: "var(--ff-ocean-600)",
+                margin: 0,
+                textAlign: "center",
+                animation: "ff-fade-in 400ms ease both",
+              }}
+            >
+              5 minutes. Time to go back.
+            </p>
+          )}
+        </div>
 
         {/* Focus integrity summary — only if there were interruptions */}
         {focusMin && totalMin && (
@@ -264,6 +297,7 @@ function BreakContent() {
         style={{
           display: "flex",
           flexDirection: "column",
+          alignItems: "center",
           gap: "var(--ff-space-3)",
           width: "100%",
           maxWidth: "320px",
@@ -272,24 +306,24 @@ function BreakContent() {
           transition: isFirstSession ? "opacity 600ms ease" : "none",
         }}
       >
+        {/* Skip break — subtle text link */}
         <button
           onClick={handleBackToFocus}
           style={{
-            width: "100%",
-            padding: "14px 0",
-            background: "var(--ff-ocean-600)",
-            color: "var(--ff-white)",
+            background: "none",
             border: "none",
-            borderRadius: "var(--ff-radius-pill)",
             fontFamily: "var(--ff-font-body)",
-            fontSize: "15px",
-            fontWeight: 500,
+            fontSize: "12px",
+            color: "var(--ff-ink-muted)",
             cursor: "pointer",
-            minHeight: "48px",
+            padding: "var(--ff-space-2) 0",
+            minHeight: "44px",
+            letterSpacing: "0.01em",
           }}
         >
-          Back to focus
+          Skip break and start another session →
         </button>
+
         <button
           onClick={handleDoneForNow}
           style={{
@@ -313,6 +347,10 @@ function BreakContent() {
         @keyframes breathe {
           0%, 100% { transform: scale(1); opacity: 0.8; }
           50%       { transform: scale(1.33); opacity: 1; }
+        }
+        @keyframes ff-fade-in {
+          from { opacity: 0; transform: translateY(4px); }
+          to   { opacity: 1; transform: translateY(0); }
         }
       `}</style>
     </main>

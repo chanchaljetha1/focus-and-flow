@@ -40,65 +40,80 @@ export default function OpeningScreen() {
   const [displayedText, setDisplayedText] = useState("");
   const [showCursor, setShowCursor] = useState(false);
   const [showButton, setShowButton] = useState(false);
+  const [showTapGate, setShowTapGate] = useState(false);
 
   const audioCtxRef = useRef<AudioContext | null>(null);
 
   useEffect(() => {
     if (!localStorage.getItem("ff_onboarded")) {
-      router.replace("/onboarding");
+      router.replace(
+        localStorage.getItem("ff_welcomed") ? "/onboarding" : "/welcome"
+      );
       return;
     }
 
-    // Use shared singleton — already "running" if user came from session page
     try {
       audioCtxRef.current = getSharedAudioCtx();
-      audioCtxRef.current.resume().catch(() => {});
-    } catch { /* no audio — animation continues */ }
+    } catch { /* no audio — animation continues silently */ }
 
-    // Resume on first gesture so chars typed after interaction get sound
-    const resumeOnGesture = () => {
-      audioCtxRef.current?.resume().catch(() => {});
-      document.removeEventListener("pointerdown", resumeOnGesture);
-      document.removeEventListener("keydown", resumeOnGesture);
-    };
-    document.addEventListener("pointerdown", resumeOnGesture);
-    document.addEventListener("keydown", resumeOnGesture);
+    function startTyping() {
+      getOpeningMessage().then((msg) => {
+        setShowCursor(true);
+        let i = 0;
 
-    getOpeningMessage().then((msg) => {
-      setShowCursor(true);
-      let i = 0;
+        const typeNext = () => {
+          if (i >= msg.length) {
+            setTimeout(() => {
+              setShowCursor(false);
+              setTimeout(() => setShowButton(true), 150);
+            }, 500);
+            return;
+          }
 
-      const typeNext = () => {
-        if (i >= msg.length) {
-          // Cursor blinks for 500ms then button appears
-          setTimeout(() => {
-            setShowCursor(false);
-            setTimeout(() => setShowButton(true), 150);
-          }, 500);
-          return;
-        }
+          const char = msg[i];
+          i++;
+          setDisplayedText(msg.slice(0, i));
 
-        const char = msg[i];
-        i++;
-        setDisplayedText(msg.slice(0, i));
+          if (audioCtxRef.current) {
+            playKeyClick(audioCtxRef.current, char === " ");
+          }
 
-        if (audioCtxRef.current) {
-          playKeyClick(audioCtxRef.current, char === " ");
-        }
+          const isPunct = ".,:;!?".includes(char);
+          const delay = isPunct ? 140 : char === " " ? 65 : 38 + Math.random() * 22;
+          setTimeout(typeNext, delay);
+        };
 
-        // Vary speed: spaces slightly longer, punctuation longer still
-        const isPunct = ".,:;!?".includes(char);
-        const delay = isPunct ? 140 : char === " " ? 65 : 38 + Math.random() * 22;
-        setTimeout(typeNext, delay);
+        setTimeout(typeNext, 250);
+      });
+    }
+
+    const ctx = audioCtxRef.current;
+    if (!ctx || ctx.state === "running") {
+      // Return visit or no audio — start immediately
+      startTyping();
+    } else {
+      // First visit — ctx is suspended, show tap gate
+      setShowTapGate(true);
+
+      const resume = () => {
+        ctx.resume().then(() => {
+          setShowTapGate(false);
+          startTyping();
+        }).catch(() => {
+          setShowTapGate(false);
+          startTyping();
+        });
+        document.removeEventListener("pointerdown", resume);
+        document.removeEventListener("keydown", resume);
       };
+      document.addEventListener("pointerdown", resume);
+      document.addEventListener("keydown", resume);
 
-      setTimeout(typeNext, 250);
-    });
-
-    return () => {
-      document.removeEventListener("pointerdown", resumeOnGesture);
-      document.removeEventListener("keydown", resumeOnGesture);
-    };
+      return () => {
+        document.removeEventListener("pointerdown", resume);
+        document.removeEventListener("keydown", resume);
+      };
+    }
   }, [router]);
 
   return (
@@ -157,6 +172,23 @@ export default function OpeningScreen() {
             />
           )}
         </p>
+
+        {/* Tap gate — first visit only, disappears after first touch */}
+        {showTapGate && (
+          <p
+            style={{
+              fontFamily: "var(--ff-font-body)",
+              fontSize: "11px",
+              color: "var(--ff-ink-muted)",
+              margin: "var(--ff-space-4) 0 0",
+              letterSpacing: "0.06em",
+              textTransform: "uppercase",
+              animation: "ff-cursor-blink 1.4s step-end infinite",
+            }}
+          >
+            Tap to begin
+          </p>
+        )}
 
         {/* Button — slides in after typing is done */}
         <button

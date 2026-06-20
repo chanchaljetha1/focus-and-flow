@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { getTodayDay, getDay, saveDay, Day, DayTask } from "@/lib/db";
 import { getSessionCount } from "@/lib/progressive";
@@ -24,10 +24,11 @@ interface TaskSlot {
   id: string;
   name: string;
   sessionCount: number;
+  completed: boolean;
 }
 
 function emptySlot(index: number): TaskSlot {
-  return { id: `task-${index}-${Date.now()}`, name: "", sessionCount: 0 };
+  return { id: `task-${index}-${Date.now()}`, name: "", sessionCount: 0, completed: false };
 }
 
 const MAX_DOTS = 4;
@@ -63,10 +64,15 @@ export default function TodayPage() {
         const yesterdayTask = yesterdayDay?.tasks[i];
 
         if (todayTask) {
-          return { id: todayTask.id, name: todayTask.name, sessionCount: todayTask.sessionCount };
+          return {
+            id: todayTask.id,
+            name: todayTask.name,
+            sessionCount: todayTask.sessionCount,
+            completed: todayTask.completed ?? false,
+          };
         }
         if (yesterdayTask?.name) {
-          return { id: `task-${i}-${Date.now() + i}`, name: yesterdayTask.name, sessionCount: 0 };
+          return { id: `task-${i}-${Date.now() + i}`, name: yesterdayTask.name, sessionCount: 0, completed: false };
         }
         return emptySlot(i);
       });
@@ -90,7 +96,12 @@ export default function TodayPage() {
     getTodayDay().then((todayDay) => {
       const updated: Day = {
         ...todayDay,
-        tasks: slots.map((s): DayTask => ({ id: s.id, name: s.name, sessionCount: s.sessionCount })),
+        tasks: slots.map((s): DayTask => ({
+          id: s.id,
+          name: s.name,
+          sessionCount: s.sessionCount,
+          completed: s.completed,
+        })),
       };
       saveDay(updated);
     });
@@ -103,6 +114,13 @@ export default function TodayPage() {
   function handleCardClick(index: number) {
     setSelectedIndex(index);
     inputRefs.current[index]?.focus();
+  }
+
+  function toggleComplete(index: number, e: React.MouseEvent) {
+    e.stopPropagation();
+    setSlots((prev) =>
+      prev.map((s, i) => (i === index ? { ...s, completed: !s.completed } : s))
+    );
   }
 
   function handleStartFocusing() {
@@ -138,6 +156,20 @@ export default function TodayPage() {
       }}
     >
       <TodayStyles />
+      {/* Heading */}
+      <h1
+        style={{
+          fontFamily: "var(--ff-font-display)",
+          fontSize: "22px",
+          fontWeight: 300,
+          letterSpacing: "-0.02em",
+          color: "var(--ff-ink)",
+          margin: "0 0 var(--ff-space-2) 0",
+        }}
+      >
+        Top three tasks for the day
+      </h1>
+
       {/* Date label */}
       <p
         style={{
@@ -154,7 +186,7 @@ export default function TodayPage() {
       </p>
 
       {/* Task cards */}
-      <div style={{ display: "flex", flexDirection: "column", gap: "var(--ff-gap-tasks)", flex: 1 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: "var(--ff-gap-tasks)" }}>
         {slots.map((slot, i) => {
           const isSelected = selectedIndex === i;
           return (
@@ -174,6 +206,39 @@ export default function TodayPage() {
                   minHeight: "52px",
                 }}
               >
+                {/* Checkmark circle */}
+                <button
+                  onClick={(e) => toggleComplete(i, e)}
+                  aria-label={slot.completed ? "Mark incomplete" : "Mark complete"}
+                  style={{
+                    flexShrink: 0,
+                    width: "20px",
+                    height: "20px",
+                    borderRadius: "50%",
+                    border: `1.5px solid ${slot.completed ? "var(--ff-ocean-400)" : "var(--ff-stone-200)"}`,
+                    background: slot.completed ? "var(--ff-ocean-400)" : "transparent",
+                    cursor: "pointer",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    padding: 0,
+                    transition: "background var(--ff-ease-micro), border-color var(--ff-ease-micro)",
+                    minWidth: "20px",
+                  }}
+                >
+                  {slot.completed && (
+                    <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
+                      <path
+                        d="M1 4L3.5 6.5L9 1"
+                        stroke="white"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  )}
+                </button>
+
                 <input
                   ref={(el) => { inputRefs.current[i] = el; }}
                   type="text"
@@ -189,29 +254,45 @@ export default function TodayPage() {
                     background: "transparent",
                     fontFamily: "var(--ff-font-body)",
                     fontSize: "14px",
-                    color: "var(--ff-ink)",
+                    color: slot.completed ? "var(--ff-ink-muted)" : "var(--ff-ink)",
+                    textDecoration: slot.completed ? "line-through" : "none",
                     minWidth: 0,
                     caretColor: "var(--ff-ocean-400)",
+                    transition: "color var(--ff-ease-micro)",
                   }}
                 />
 
-                {/* Session dots */}
-                <div style={{ display: "flex", gap: "4px", flexShrink: 0 }}>
-                  {Array.from({ length: MAX_DOTS }).map((_, d) => (
-                    <div
-                      key={d}
+                {/* Session count + dots */}
+                <div style={{ display: "flex", alignItems: "center", gap: "6px", flexShrink: 0 }}>
+                  {slot.sessionCount > 0 && (
+                    <span
                       style={{
-                        width: "7px",
-                        height: "7px",
-                        borderRadius: "50%",
-                        background:
-                          d < slot.sessionCount
-                            ? "var(--ff-ocean-400)"
-                            : "var(--ff-ocean-100)",
-                        transition: "background var(--ff-ease-micro)",
+                        fontFamily: "var(--ff-font-body)",
+                        fontSize: "10px",
+                        color: "var(--ff-ink-muted)",
+                        letterSpacing: "0.02em",
                       }}
-                    />
-                  ))}
+                    >
+                      {slot.sessionCount}×
+                    </span>
+                  )}
+                  <div style={{ display: "flex", gap: "4px" }}>
+                    {Array.from({ length: Math.min(slot.sessionCount, MAX_DOTS) || MAX_DOTS }).map((_, d) => (
+                      <div
+                        key={d}
+                        style={{
+                          width: "7px",
+                          height: "7px",
+                          borderRadius: "50%",
+                          background:
+                            d < slot.sessionCount
+                              ? "var(--ff-ocean-400)"
+                              : "var(--ff-ocean-100)",
+                          transition: "background var(--ff-ease-micro)",
+                        }}
+                      />
+                    ))}
+                  </div>
                 </div>
               </div>
 
@@ -234,7 +315,39 @@ export default function TodayPage() {
         })}
       </div>
 
-      <div style={{ height: "var(--ff-space-8)" }} />
+      {/* Today image — fills space between tasks and Start button */}
+      <div
+        style={{
+          position: "relative",
+          width: "100%",
+          height: "160px",
+          borderRadius: "var(--ff-radius-md)",
+          overflow: "hidden",
+          margin: "var(--ff-space-6) 0",
+        }}
+      >
+        <img
+          src="/images/today-header.png"
+          alt=""
+          style={{
+            width: "100%",
+            height: "100%",
+            objectFit: "cover",
+            objectPosition: "center",
+            display: "block",
+          }}
+        />
+        {/* Light-mode fade — hidden in dark mode via CSS */}
+        <div
+          className="ff-today-image-fade"
+          style={{
+            position: "absolute",
+            inset: 0,
+            background: "linear-gradient(to bottom, var(--ff-bg) 0%, transparent 45%)",
+            pointerEvents: "none",
+          }}
+        />
+      </div>
 
       {/* Start Focusing button */}
       <button
@@ -334,6 +447,10 @@ function TodayStyles() {
         color: var(--ff-ink-muted);
         opacity: 0.7;
       }
+      @media (prefers-color-scheme: dark) {
+        .ff-today-image-fade { opacity: 0; }
+      }
+      [data-theme="dark"] .ff-today-image-fade { opacity: 0; }
     `}</style>
   );
 }
