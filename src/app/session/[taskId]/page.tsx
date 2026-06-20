@@ -16,12 +16,12 @@ import {
 const CIRCUMFERENCE = 2 * Math.PI * 90; // 565.49
 
 const SOUND_OPTIONS: { id: SoundName; label: string }[] = [
-  { id: "rain", label: "Rain" },
-  { id: "lofi", label: "Lo-fi" },
-  { id: "brown-noise", label: "Brown noise" },
-  { id: "cafe", label: "Café" },
-  { id: "forest", label: "Forest" },
-  { id: "silence", label: "Silence" },
+  { id: "rain",             label: "Rain" },
+  { id: "forest",           label: "Forest" },
+  { id: "lofi",             label: "Lo-Fi" },
+  { id: "still-jazz",       label: "Still Jazz" },
+  { id: "quiet-momentum",   label: "Quiet Momentum" },
+  { id: "silence",          label: "Silence" },
 ];
 
 function formatTime(ms: number): string {
@@ -102,9 +102,7 @@ function SessionContent() {
   // Boot: init worker + audio
   useEffect(() => {
     initAudio(); // ensure AudioContext exists for completion chime even if Silence selected
-    const initialSound = getLastSound();
-    setSound(initialSound);
-    playLoop(initialSound);
+    setSound(getLastSound()); // pre-select last used sound in UI, but don't auto-play
 
     startWallTime.current = Date.now();
 
@@ -245,9 +243,12 @@ function SessionContent() {
       {/* Task name */}
       <p
         style={{
-          fontFamily: "var(--ff-font-body)",
-          fontSize: "14px",
-          color: "var(--ff-ink-soft)",
+          fontFamily: "var(--ff-font-display)",
+          fontSize: "22px",
+          fontWeight: 300,
+          letterSpacing: "-0.02em",
+          lineHeight: 1.3,
+          color: "var(--ff-ink)",
           margin: "var(--ff-space-6) 0 0",
           textAlign: "center",
           maxWidth: "320px",

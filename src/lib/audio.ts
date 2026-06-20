@@ -1,4 +1,4 @@
-const SOUNDS = ["rain", "lofi", "brown-noise", "cafe", "forest"] as const;
+const SOUNDS = ["rain", "lofi", "forest", "still-jazz", "quiet-momentum"] as const;
 export type SoundName = (typeof SOUNDS)[number] | "silence";
 
 const STORAGE_KEY = "ff_last_sound";
@@ -6,6 +6,7 @@ const STORAGE_KEY = "ff_last_sound";
 let ctx: AudioContext | null = null;
 let currentSource: AudioBufferSourceNode | null = null;
 let currentGain: GainNode | null = null;
+let playGeneration = 0;
 const bufferCache = new Map<string, AudioBuffer>();
 
 function getCtx(): AudioContext {
@@ -43,13 +44,16 @@ export function stopLoop(): void {
 }
 
 export async function playLoop(name: SoundName): Promise<void> {
+  const gen = ++playGeneration;
   stopLoop();
   if (name === "silence") return;
 
   const audioCtx = getCtx();
   if (audioCtx.state === "suspended") await audioCtx.resume();
+  if (gen !== playGeneration) return; // superseded by a newer call
 
   const buffer = await loadSound(name);
+  if (gen !== playGeneration) return; // superseded while loading
 
   const gainNode = audioCtx.createGain();
   gainNode.gain.setValueAtTime(0.7, audioCtx.currentTime);
