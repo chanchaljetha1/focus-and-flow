@@ -1,9 +1,71 @@
-import { GardenState } from "@/lib/db";
+// src/lib/garden.ts
 
-// Seeded RNG — mulberry32. Same seed = same garden every load.
-function makeRng(seed: number) {
+export type Species = "daisy" | "tulip" | "pompom" | "spike";
+
+export interface ToneConfig {
+  name: string;
+  gradTop: string;
+  gradBottom: string;
+  outline: string;
+  outline400: string;
+}
+
+export const FLOWER_TONES: ToneConfig[] = [
+  { name: "ocean",    gradTop: "#D6ECEF", gradBottom: "#5BAAB4", outline: "#2E7D8A",  outline400: "#5BAAB4" },
+  { name: "mist",     gradTop: "#F4F8F6", gradBottom: "#B0D9CC", outline: "#3A8B7A",  outline400: "#6BB8A6" },
+  { name: "sage",     gradTop: "#EAECE8", gradBottom: "#9BA59A", outline: "#6B8280",  outline400: "#9BA59A" },
+  { name: "blush",    gradTop: "#F6E4E6", gradBottom: "#D98FA0", outline: "#B85F73",  outline400: "#D98FA0" },
+  { name: "cream",    gradTop: "#FBF6EC", gradBottom: "#E8D9B8", outline: "#C9B383",  outline400: "#E8D9B8" },
+  { name: "lavender", gradTop: "#ECE6F4", gradBottom: "#B6A4D1", outline: "#8B76AD",  outline400: "#B6A4D1" },
+];
+
+export interface FlowerSlot {
+  x: number;
+  y: number;
+  scale: number;
+}
+
+export interface GrassSlot {
+  x: number;
+  y: number;
+  height: number;
+  tone: string;
+}
+
+export interface FlowerRenderData {
+  x: number;
+  y: number;
+  scale: number;
+  species: Species;
+  tone: ToneConfig;
+}
+
+export interface CompanionRenderData {
+  x: number;
+  y: number;
+  scale: number;
+  species: Species;
+  tone: ToneConfig;
+}
+
+export interface TreeConfig {
+  x: number;
+  trunkH: number;
+  canopyRx: number;
+}
+
+export interface GardenRenderData {
+  flowers: FlowerRenderData[];
+  grass: GrassSlot[];
+  companions: CompanionRenderData[];
+  trees: TreeConfig[];
+  showGhostPreview: boolean;
+}
+
+// Mulberry32 — fast, seeded, deterministic PRNG
+function mulberry32(seed: number): () => number {
   let s = seed | 0;
-  return function (): number {
+  return function () {
     s = (s + 0x6d2b79f5) | 0;
     let t = Math.imul(s ^ (s >>> 15), 1 | s);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
@@ -11,207 +73,143 @@ function makeRng(seed: number) {
   };
 }
 
-function rngRange(rng: () => number, min: number, max: number): number {
-  return min + rng() * (max - min);
+function dateToSeed(date: Date): number {
+  return date.getFullYear() * 10000 + (date.getMonth() + 1) * 100 + date.getDate();
 }
 
-// Garden palette from PRD Section 11.8
-const FOLIAGE = ["#B0D9CC", "#6BB8A6", "#DCF0EA"];
-const ACCENTS = ["#A8D5DB", "#D6ECEF"];
-const SOIL = ["#D2D7CE", "#EAECE8"];
-
-function pick<T>(arr: T[], rng: () => number): T {
-  return arr[Math.floor(rng() * arr.length)];
+function generateFlowerSlots(seed: number): FlowerSlot[] {
+  const rnd = mulberry32(seed);
+  const rows = [
+    { y0: 172, y1: 194, s0: 0.42, s1: 0.55, count: 16 },
+    { y0: 206, y1: 232, s0: 0.58, s1: 0.75, count: 16 },
+    { y0: 242, y1: 276, s0: 0.80, s1: 1.00, count: 16 },
+    { y0: 284, y1: 332, s0: 1.05, s1: 1.35, count: 16 },
+  ];
+  const slots: FlowerSlot[] = [];
+  rows.forEach((row) => {
+    for (let i = 0; i < row.count; i++) {
+      slots.push({
+        x: 12 + 656 * ((i + rnd() * 0.7) / row.count),
+        y: row.y0 + rnd() * (row.y1 - row.y0),
+        scale: row.s0 + rnd() * (row.s1 - row.s0),
+      });
+    }
+  });
+  return slots;
 }
 
-// One "watercolour wash" plant at a given x,y position
-// Returns SVG JSX string for a group of blurred ellipses
-function plantBlob(
-  cx: number,
-  cy: number,
-  size: number,
-  layers: number,
-  colours: string[],
-  filterId: string,
-  rng: () => number
-): string {
-  let out = `<g class="garden-sway" style="animation-duration:${Math.round(rngRange(rng, 8, 12))}s;animation-delay:-${Math.round(rngRange(rng, 0, 8))}s">`;
-  for (let i = 0; i < layers; i++) {
-    const rx = rngRange(rng, size * 0.5, size);
-    const ry = rngRange(rng, size * 0.35, size * 0.65);
-    const ox = rngRange(rng, -size * 0.3, size * 0.3);
-    const oy = rngRange(rng, -size * 0.2, size * 0.2);
-    const opacity = rngRange(rng, 0.15, 0.35);
-    const colour = pick(colours, rng);
-    out += `<ellipse cx="${(cx + ox).toFixed(1)}" cy="${(cy + oy).toFixed(1)}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}" fill="${colour}" opacity="${opacity.toFixed(2)}" filter="url(#${filterId})"/>`;
+function generateGrassSlots(seed: number): GrassSlot[] {
+  const rnd = mulberry32(seed + 1);
+  const tones = ["#3A8B7A", "#5BAAB4", "#6B8280"];
+  return Array.from({ length: 60 }, (_, i) => ({
+    x: 8 + 664 * ((i + rnd() * 0.8) / 60),
+    y: 270 + rnd() * 70,
+    height: 15 + rnd() * 20,
+    tone: tones[Math.floor(rnd() * 3)],
+  }));
+}
+
+function visibleFlowerCount(n: number): number {
+  return Math.min(Math.ceil(Math.sqrt(4.096 * n)), 64);
+}
+
+function visibleGrassCount(n: number): number {
+  return Math.min(Math.floor(n / 16), 60);
+}
+
+function visibleCompanionCount(n: number): number {
+  if (n <= 1000) return 0;
+  return Math.min(Math.floor((n - 1000) / 10), 64);
+}
+
+function getSpecies(
+  slotIndex: number,
+  allThreeIndices: number[]
+): Species {
+  if (slotIndex === 0) return "daisy";
+  if (allThreeIndices.includes(slotIndex + 1)) return "daisy";
+  const cycle: Species[] = ["tulip", "pompom", "spike"];
+  return cycle[slotIndex % 3];
+}
+
+function getTreeConfigs(weeks: number, total: number): TreeConfig[] {
+  const trees: TreeConfig[] = [];
+  if (weeks >= 1) {
+    let trunkH = 70, canopyRx = 18;
+    if (total >= 30)   { trunkH = 100; canopyRx = 26; }
+    if (total >= 1000) { trunkH = 120; canopyRx = 32; }
+    trees.push({ x: 45, trunkH, canopyRx });
   }
-  out += `</g>`;
-  return out;
-}
-
-// Small sprout: a stem + 1–2 leaf ellipses
-function sprout(cx: number, cy: number, height: number, rng: () => number): string {
-  const colour = pick(FOLIAGE, rng);
-  const stemH = height;
-  const leafRx = rngRange(rng, 6, 10);
-  const leafRy = rngRange(rng, 4, 7);
-  return `
-    <g class="garden-sway" style="animation-duration:10s;animation-delay:-${rngRange(rng, 0, 5).toFixed(1)}s;transform-origin:${cx.toFixed(0)}px ${cy.toFixed(0)}px">
-      <line x1="${cx}" y1="${cy}" x2="${cx}" y2="${(cy - stemH).toFixed(0)}" stroke="${colour}" stroke-width="1.5" stroke-linecap="round" opacity="0.6"/>
-      <ellipse cx="${(cx - leafRx * 0.6).toFixed(1)}" cy="${(cy - stemH * 0.65).toFixed(1)}" rx="${leafRx}" ry="${leafRy}" fill="${colour}" opacity="0.5" transform="rotate(-30 ${(cx - leafRx * 0.6).toFixed(1)} ${(cy - stemH * 0.65).toFixed(1)})"/>
-      <ellipse cx="${(cx + leafRx * 0.6).toFixed(1)}" cy="${(cy - stemH * 0.8).toFixed(1)}" rx="${leafRx * 0.8}" ry="${leafRy * 0.8}" fill="${pick(FOLIAGE, rng)}" opacity="0.45" transform="rotate(25 ${(cx + leafRx * 0.6).toFixed(1)} ${(cy - stemH * 0.8).toFixed(1)})"/>
-    </g>`;
-}
-
-// Small flower on top of a plant
-function flower(cx: number, cy: number, rng: () => number): string {
-  const petalColour = rngRange(rng, 0, 1) > 0.5 ? "#F4E4D4" : "#E8D5C4";
-  const centreColour = "#D4A86A";
-  const r = rngRange(rng, 5, 8);
-  return `
-    <g>
-      ${[0, 60, 120, 180, 240, 300].map((deg) => {
-        const rad = (deg * Math.PI) / 180;
-        const px = cx + Math.cos(rad) * r * 1.4;
-        const py = cy + Math.sin(rad) * r * 1.4;
-        return `<ellipse cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" rx="${(r * 0.7).toFixed(1)}" ry="${(r * 0.5).toFixed(1)}" fill="${petalColour}" opacity="0.7" transform="rotate(${deg} ${px.toFixed(1)} ${py.toFixed(1)})"/>`;
-      }).join("")}
-      <circle cx="${cx}" cy="${cy}" r="${(r * 0.55).toFixed(1)}" fill="${centreColour}" opacity="0.8"/>
-    </g>`;
-}
-
-// Background tree
-function tree(cx: number, cy: number, scale: number, rng: () => number): string {
-  const trunkH = 60 * scale;
-  const canopyR = 35 * scale;
-  const trunkColour = pick(SOIL, rng);
-  const layers = Math.floor(rngRange(rng, 3, 5));
-  let out = `<g class="garden-sway" style="animation-duration:12s;animation-delay:-${rngRange(rng, 0, 6).toFixed(1)}s;transform-origin:${cx}px ${cy}px">`;
-  out += `<line x1="${cx}" y1="${cy}" x2="${cx}" y2="${(cy - trunkH).toFixed(0)}" stroke="${trunkColour}" stroke-width="${(3 * scale).toFixed(1)}" stroke-linecap="round" opacity="0.5"/>`;
-  for (let i = 0; i < layers; i++) {
-    const rx = rngRange(rng, canopyR * 0.7, canopyR);
-    const ry = rngRange(rng, canopyR * 0.5, canopyR * 0.8);
-    const ox = rngRange(rng, -canopyR * 0.3, canopyR * 0.3);
-    const oy = rngRange(rng, -canopyR * 0.2, canopyR * 0.2);
-    out += `<ellipse cx="${(cx + ox).toFixed(1)}" cy="${(cy - trunkH + oy).toFixed(1)}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}" fill="${pick(FOLIAGE, rng)}" opacity="${rngRange(rng, 0.2, 0.4).toFixed(2)}" filter="url(#blur-soft)"/>`;
+  if (total >= 30) {
+    let trunkH = 70, canopyRx = 18;
+    if (total >= 100)  { trunkH = 90; canopyRx = 22; }
+    if (total >= 1000) { trunkH = 100; canopyRx = 26; }
+    trees.push({ x: 630, trunkH, canopyRx });
   }
-  out += `</g>`;
-  return out;
+  return trees;
 }
 
-export interface PlantLabel {
-  id: string;
-  cx: number;
-  cy: number;
-  sessionRange: string;
-}
-
-export interface GardenRenderResult {
-  svg: string;
-  plantLabels: PlantLabel[];
-}
-
-export function renderGarden(state: GardenState): GardenRenderResult {
-  const { totalSessions, allThreeTaskDays, weeksWith1PlusSession, firstSessionDate } = state;
-
-  const seed = firstSessionDate ? firstSessionDate.getTime() : 12345678;
-  const rng = makeRng(seed);
-
-  const W = 480;
-  const H = 320;
-  const groundY = H - 48;
-
-  const plantLabels: PlantLabel[] = [];
-  let body = "";
-
-  // Filters
-  const filters = `
-    <defs>
-      <filter id="blur-soft" x="-50%" y="-50%" width="200%" height="200%">
-        <feGaussianBlur stdDeviation="12"/>
-      </filter>
-      <filter id="blur-medium" x="-50%" y="-50%" width="200%" height="200%">
-        <feGaussianBlur stdDeviation="8"/>
-      </filter>
-      <filter id="blur-heavy" x="-50%" y="-50%" width="200%" height="200%">
-        <feGaussianBlur stdDeviation="18"/>
-      </filter>
-      <linearGradient id="sky-wash" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#F0F7F8" stop-opacity="0.6"/>
-        <stop offset="100%" stop-color="#D6ECEF" stop-opacity="0.2"/>
-      </linearGradient>
-    </defs>`;
-
-  // Sky wash
-  body += `<rect width="${W}" height="${H}" fill="url(#sky-wash)"/>`;
-
-  // Ground strip
-  body += `<rect x="0" y="${groundY}" width="${W}" height="${H - groundY}" fill="${SOIL[0]}" opacity="0.35"/>`;
-  body += `<rect x="0" y="${groundY}" width="${W}" height="2" fill="${SOIL[1]}" opacity="0.5"/>`;
-
-  // Stone (always present)
-  const stoneX = rngRange(rng, W * 0.4, W * 0.6);
-  body += `<ellipse cx="${stoneX.toFixed(0)}" cy="${groundY + 8}" rx="12" ry="7" fill="${SOIL[0]}" opacity="0.6"/>`;
-  body += `<ellipse cx="${stoneX.toFixed(0)}" cy="${groundY + 7}" rx="10" ry="5" fill="${SOIL[1]}" opacity="0.4"/>`;
-
-  if (totalSessions === 0) {
-    return { svg: assembleSvg(W, H, filters, body), plantLabels };
+export function buildGardenRenderData(
+  totalSessions: number,
+  firstSessionDate: Date | null,
+  allThreeTaskDaySessionIndices: number[],
+  weeksWith1PlusSession: number
+): GardenRenderData {
+  if (!firstSessionDate || totalSessions === 0) {
+    return { flowers: [], grass: [], companions: [], trees: [], showGhostPreview: true };
   }
 
-  // Tree (background, left or right)
-  if (weeksWith1PlusSession >= 7 || totalSessions >= 30) {
-    const treeScale = totalSessions >= 30 ? 1.3 : 0.85;
-    const treeX = rngRange(rng, W * 0.1, W * 0.25);
-    body += tree(treeX, groundY, treeScale, rng);
-  }
+  const seed = dateToSeed(firstSessionDate);
 
-  // Main plant cluster — centre-ish, grows with sessions
-  const clusterCount = Math.min(
-    1 + Math.floor(totalSessions / 5) + (totalSessions >= 30 ? 1 : 0),
-    6
-  );
+  const allFlowerSlots = generateFlowerSlots(seed);
+  const allGrassSlots  = generateGrassSlots(seed);
 
-  // Fixed cluster x positions seeded from firstSessionDate
-  const clusterPositions: number[] = [];
-  for (let i = 0; i < 6; i++) {
-    clusterPositions.push(rngRange(rng, W * 0.15, W * 0.85));
-  }
+  // Pre-generate colour indices for flowers (seed+3) and companions (seed+2)
+  const flowerColorRnd    = mulberry32(seed + 3);
+  const flowerColorValues = Array.from({ length: 64 }, () => flowerColorRnd());
+  const compColorRnd      = mulberry32(seed + 2);
+  const compColorValues   = Array.from({ length: 64 }, () => compColorRnd());
+  const compSpecies: Species[] = ["tulip", "pompom", "daisy", "spike"];
 
-  for (let i = 0; i < clusterCount; i++) {
-    const cx = clusterPositions[i];
-    const cy = groundY - rngRange(rng, 10, 25);
-    const sessionsForPlant = Math.max(1, Math.floor(totalSessions / clusterCount));
-    const size = Math.min(18 + sessionsForPlant * 2, 55);
-    const layers = Math.min(3 + Math.floor(sessionsForPlant / 3), 5);
-    const colours = rng() > 0.5 ? FOLIAGE : [...FOLIAGE, ...ACCENTS];
+  const fCount = visibleFlowerCount(totalSessions);
+  const gCount = visibleGrassCount(totalSessions);
+  const cCount = visibleCompanionCount(totalSessions);
 
-    body += plantBlob(cx, cy - size * 0.5, size, layers, colours, "blur-soft", rng);
+  // Origin flower override (slot 0): fixed position + scale, always daisy
+  const ORIGIN: FlowerSlot = { x: 340, y: 345, scale: 1.6 };
 
-    plantLabels.push({
-      id: `plant-${i}`,
-      cx,
-      cy: cy - size,
-      sessionRange: sessionsForPlant === 1 ? "1 session" : `${sessionsForPlant} sessions`,
-    });
-  }
+  const flowers: FlowerRenderData[] = allFlowerSlots.slice(0, fCount).map((slot, i) => ({
+    x:       i === 0 ? ORIGIN.x : slot.x,
+    y:       i === 0 ? ORIGIN.y : slot.y,
+    scale:   i === 0 ? ORIGIN.scale : slot.scale,
+    species: getSpecies(i, allThreeTaskDaySessionIndices),
+    tone:    FLOWER_TONES[Math.floor(flowerColorValues[i] * FLOWER_TONES.length)],
+  }));
 
-  // Sprout on first session
-  if (totalSessions >= 1 && totalSessions < 4) {
-    const sx = rngRange(rng, W * 0.45, W * 0.55);
-    body += sprout(sx, groundY, 28, rng);
-  }
+  const grass = allGrassSlots.slice(0, gCount);
 
-  // Flowers for all-3-tasks days
-  const flowerCount = Math.min(allThreeTaskDays, 5);
-  for (let f = 0; f < flowerCount; f++) {
-    const fx = rngRange(rng, W * 0.2, W * 0.8);
-    const fy = groundY - rngRange(rng, 30, 60);
-    body += flower(fx, fy, rng);
-  }
+  const companions: CompanionRenderData[] = allFlowerSlots
+    .slice(0, cCount)
+    .map((f, i) => ({
+      x:       f.x + 12,
+      y:       f.y + 6,
+      scale:   f.scale * 0.5,
+      species: compSpecies[i % 4],
+      tone:    FLOWER_TONES[Math.floor(compColorValues[i] * FLOWER_TONES.length)],
+    }));
 
-  return { svg: assembleSvg(W, H, filters, body), plantLabels };
+  const trees = getTreeConfigs(weeksWith1PlusSession, totalSessions);
+
+  return { flowers, grass, companions, trees, showGhostPreview: false };
 }
 
-function assembleSvg(w: number, h: number, filters: string, body: string): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${filters}${body}</svg>`;
+export function hasSeenGardenPreview(): boolean {
+  if (typeof window === "undefined") return false;
+  return localStorage.getItem("ff_garden_preview_seen") === "1";
+}
+
+export function markGardenPreviewSeen(): void {
+  if (typeof window !== "undefined") {
+    localStorage.setItem("ff_garden_preview_seen", "1");
+  }
 }

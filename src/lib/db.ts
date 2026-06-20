@@ -24,6 +24,7 @@ export interface DayTask {
   id: string;
   name: string;
   sessionCount: number;
+  completed?: boolean;
 }
 
 export interface ClosingReflection {
@@ -40,7 +41,7 @@ export interface Day {
 
 export interface GardenState {
   totalSessions: number;
-  allThreeTaskDays: number;
+  allThreeTaskDaySessionIndices: number[];
   weeksWith1PlusSession: number;
   firstSessionDate: Date | null;
 }
@@ -156,32 +157,42 @@ export async function getGardenState(): Promise<GardenState> {
   if (completed.length === 0) {
     return {
       totalSessions: 0,
-      allThreeTaskDays: 0,
+      allThreeTaskDaySessionIndices: [],
       weeksWith1PlusSession: 0,
       firstSessionDate: null,
     };
   }
 
-  // firstSessionDate — earliest completed session
   const firstSessionDate = new Date(
     Math.min(...completed.map((s) => s.startTime))
   );
 
-  // weeksWith1PlusSession — distinct ISO weeks with at least one completed session
   const weekSet = new Set(
     completed.map((s) => getWeekMonday(new Date(s.startTime)))
   );
 
-  // allThreeTaskDays — days where all 3 tasks each have sessionCount >= 1
+  // Build map: dateStr → whether all 3 tasks were touched that day
   const allDays = await db.getAll("days");
-  const allThreeTaskDays = allDays.filter(
-    (d) =>
+  const allThreeDayMap = new Map<string, boolean>();
+  allDays.forEach((d) => {
+    allThreeDayMap.set(
+      d.date,
       d.tasks.length === 3 && d.tasks.every((t) => t.sessionCount >= 1)
-  ).length;
+    );
+  });
+
+  // Sort sessions by startTime, assign 1-based indices
+  const sorted = [...completed].sort((a, b) => a.startTime - b.startTime);
+  const allThreeTaskDaySessionIndices = sorted
+    .map((s, i) => {
+      const dateStr = new Date(s.startTime).toISOString().split("T")[0];
+      return allThreeDayMap.get(dateStr) ? i + 1 : null;
+    })
+    .filter((v): v is number => v !== null);
 
   return {
     totalSessions: completed.length,
-    allThreeTaskDays,
+    allThreeTaskDaySessionIndices,
     weeksWith1PlusSession: weekSet.size,
     firstSessionDate,
   };

@@ -30,6 +30,19 @@
   --ff-stone-600: #6B8280;
   --ff-stone-800: #3D5452;
 
+  /* Bloom — Garden flower variety only (not used in app UI) */
+  --ff-bloom-blush-100:    #F6E4E6;
+  --ff-bloom-blush-400:    #D98FA0;
+  --ff-bloom-blush-600:    #B85F73;
+
+  --ff-bloom-cream-100:    #FBF6EC;
+  --ff-bloom-cream-400:    #E8D9B8;
+  --ff-bloom-cream-600:    #C9B383;
+
+  --ff-bloom-lavender-100: #ECE6F4;
+  --ff-bloom-lavender-400: #B6A4D1;
+  --ff-bloom-lavender-600: #8B76AD;
+
   /* Light mode color tokens (default) */
   --ff-bg:        #F4F8F7;
   --ff-surface:   #FFFFFF;

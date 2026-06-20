@@ -1,30 +1,43 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getGardenState } from "@/lib/db";
-import { renderGarden, PlantLabel } from "@/lib/garden";
+import {
+  buildGardenRenderData,
+  hasSeenGardenPreview,
+  markGardenPreviewSeen,
+  GardenRenderData,
+  FlowerRenderData,
+  CompanionRenderData,
+  ToneConfig,
+  TreeConfig,
+  GrassSlot,
+  Species,
+} from "@/lib/garden";
 
 export default function GardenPage() {
   const router = useRouter();
-  const [svgContent, setSvgContent] = useState("");
-  const [plantLabels, setPlantLabels] = useState<PlantLabel[]>([]);
-  const [activeLabel, setActiveLabel] = useState<PlantLabel | null>(null);
-  const labelTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [data, setData] = useState<GardenRenderData | null>(null);
+  const [ghostVisible, setGhostVisible] = useState(false);
 
   useEffect(() => {
     getGardenState().then((state) => {
-      const { svg, plantLabels: labels } = renderGarden(state);
-      setSvgContent(svg);
-      setPlantLabels(labels);
+      const seen = hasSeenGardenPreview();
+      const renderData = buildGardenRenderData(
+        state.totalSessions,
+        state.firstSessionDate,
+        state.allThreeTaskDaySessionIndices,
+        state.weeksWith1PlusSession
+      );
+      setData(renderData);
+
+      if (!seen) {
+        setGhostVisible(true);
+        markGardenPreviewSeen();
+      }
     });
   }, []);
-
-  function handlePlantTap(label: PlantLabel) {
-    setActiveLabel(label);
-    if (labelTimerRef.current) clearTimeout(labelTimerRef.current);
-    labelTimerRef.current = setTimeout(() => setActiveLabel(null), 3000);
-  }
 
   return (
     <main
@@ -33,20 +46,24 @@ export default function GardenPage() {
         display: "flex",
         flexDirection: "column",
         background: "var(--ff-bg)",
+        padding: "var(--ff-padding-screen)",
+        maxWidth: "480px",
+        margin: "0 auto",
+        width: "100%",
       }}
     >
-      {/* Back arrow */}
+      {/* Header */}
       <div
         style={{
-          padding: "var(--ff-space-4) var(--ff-space-6)",
-          maxWidth: "480px",
-          margin: "0 auto",
-          width: "100%",
+          display: "flex",
+          alignItems: "center",
+          gap: "var(--ff-space-3)",
+          marginBottom: "var(--ff-space-6)",
         }}
       >
         <button
-          onClick={() => router.push("/today")}
-          aria-label="Back to today"
+          onClick={() => router.back()}
+          aria-label="Back"
           style={{
             background: "none",
             border: "none",
@@ -59,100 +76,363 @@ export default function GardenPage() {
             color: "var(--ff-ink-muted)",
           }}
         >
-          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-            <polyline points="13 4 7 10 13 16"/>
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+            <path d="M12 4L6 10L12 16" />
           </svg>
         </button>
-      </div>
-
-      {/* Garden container */}
-      <div
-        style={{
-          flex: 1,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: "0 var(--ff-space-4) var(--ff-space-8)",
-        }}
-      >
-        <div
+        <p
           style={{
-            position: "relative",
-            width: "100%",
-            maxWidth: "480px",
+            fontFamily: "var(--ff-font-body)",
+            fontSize: "14px",
+            color: "var(--ff-ink-soft)",
+            margin: 0,
           }}
         >
-          {/* SVG garden */}
-          {svgContent && (
-            <div
-              dangerouslySetInnerHTML={{ __html: svgContent }}
-              style={{ width: "100%", borderRadius: "var(--ff-radius-lg)", overflow: "hidden" }}
-            />
-          )}
-
-          {/* Invisible tap targets over each plant */}
-          {plantLabels.map((label) => (
-            <button
-              key={label.id}
-              onClick={() => handlePlantTap(label)}
-              aria-label={`Plant: ${label.sessionRange}`}
-              style={{
-                position: "absolute",
-                left: `${(label.cx / 480) * 100}%`,
-                top: `${(label.cy / 320) * 100}%`,
-                transform: "translate(-50%, -50%)",
-                width: "60px",
-                height: "60px",
-                background: "transparent",
-                border: "none",
-                cursor: "pointer",
-                borderRadius: "50%",
-              }}
-            />
-          ))}
-
-          {/* Active plant label */}
-          {activeLabel && (
-            <div
-              style={{
-                position: "absolute",
-                left: `${(activeLabel.cx / 480) * 100}%`,
-                top: `${(activeLabel.cy / 320) * 100}%`,
-                transform: "translate(-50%, -120%)",
-                background: "var(--ff-surface)",
-                border: "0.5px solid var(--ff-ocean-100)",
-                borderRadius: "var(--ff-radius-sm)",
-                padding: "6px 12px",
-                fontFamily: "var(--ff-font-body)",
-                fontSize: "11px",
-                color: "var(--ff-ink-muted)",
-                whiteSpace: "nowrap",
-                pointerEvents: "none",
-                animation: "labelFadeIn 0.2s ease",
-              }}
-            >
-              Grown from {activeLabel.sessionRange}
-            </div>
-          )}
-        </div>
+          Focus Garden
+        </p>
       </div>
 
-      <style>{`
-        .garden-sway {
-          animation-name: gardenSway;
-          animation-timing-function: ease-in-out;
-          animation-iteration-count: infinite;
-          animation-direction: alternate;
-        }
-        @keyframes gardenSway {
-          from { transform: translateX(-2px); }
-          to   { transform: translateX(2px); }
-        }
-        @keyframes labelFadeIn {
-          from { opacity: 0; transform: translate(-50%, -110%); }
-          to   { opacity: 1; transform: translate(-50%, -120%); }
-        }
-      `}</style>
+      {/* Garden SVG */}
+      <div style={{ width: "100%", flex: 1, display: "flex", alignItems: "flex-start" }}>
+        <svg
+          viewBox="0 0 680 380"
+          style={{ width: "100%", height: "auto", borderRadius: "var(--ff-radius-md)", overflow: "hidden" }}
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <defs>
+            {/* Gradient: sky */}
+            <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#F0F7F8" />
+              <stop offset="100%" stopColor="#D6ECEF" />
+            </linearGradient>
+            {/* Gradient: field/ground */}
+            <linearGradient id="fieldGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#DCF0EA" />
+              <stop offset="100%" stopColor="#6BB8A6" />
+            </linearGradient>
+            {/* Gradient: leaf */}
+            <linearGradient id="leafGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#DCF0EA" />
+              <stop offset="100%" stopColor="#6BB8A6" />
+            </linearGradient>
+            {/* Gradient: tree canopy */}
+            <linearGradient id="canopyGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#DCF0EA" />
+              <stop offset="100%" stopColor="#B0D9CC" />
+            </linearGradient>
+            {/* Flower tone gradients */}
+            {["ocean","mist","sage","blush","cream","lavender"].map((name, i) => {
+              const tops    = ["#D6ECEF","#F4F8F6","#EAECE8","#F6E4E6","#FBF6EC","#ECE6F4"];
+              const bottoms = ["#5BAAB4","#B0D9CC","#9BA59A","#D98FA0","#E8D9B8","#B6A4D1"];
+              return (
+                <linearGradient key={name} id={`petal-${name}`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={tops[i]} />
+                  <stop offset="100%" stopColor={bottoms[i]} />
+                </linearGradient>
+              );
+            })}
+            {/* Grain noise filter */}
+            <filter id="grain" x="0%" y="0%" width="100%" height="100%">
+              <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" result="noise" />
+              <feColorMatrix in="noise" type="matrix"
+                values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.05 0" />
+            </filter>
+          </defs>
+
+          {/* 1. Sky wash */}
+          <rect x="0" y="0" width="680" height="171" fill="url(#skyGrad)" />
+
+          {/* 2. Field/ground — wavy top edge */}
+          <path
+            d="M0,165 C80,155 160,175 240,162 C320,149 400,170 480,160 C560,150 640,168 680,158 L680,380 L0,380 Z"
+            fill="url(#fieldGrad)"
+          />
+
+          {/* 3. Trees (behind flowers) */}
+          {data?.trees.map((tree, i) => (
+            <TreeSVG key={i} tree={tree} />
+          ))}
+
+          {/* 4. Grass tufts */}
+          {data?.grass.map((g, i) => (
+            <GrassTuft key={i} slot={g} />
+          ))}
+
+          {/* 5. Flowers — back to front (already sorted by y in slot generator) */}
+          {data?.flowers.map((f, i) => (
+            <FlowerSVG key={i} flower={f} />
+          ))}
+
+          {/* 5b. Companion blooms */}
+          {data?.companions.map((c, i) => (
+            <CompanionSVG key={i} companion={c} />
+          ))}
+
+          {/* Ghost preview — first visit, no sessions yet */}
+          {ghostVisible && (
+            <GhostDaisy />
+          )}
+
+          {/* 6. Grain overlay — must be last */}
+          <rect x="0" y="0" width="680" height="380" filter="url(#grain)" />
+        </svg>
+      </div>
+
+      {/* Ghost caption */}
+      {ghostVisible && (
+        <p
+          style={{
+            fontFamily: "var(--ff-font-body)",
+            fontSize: "13px",
+            color: "var(--ff-ink-muted)",
+            textAlign: "center",
+            marginTop: "var(--ff-space-4)",
+            fontStyle: "italic",
+          }}
+        >
+          This is where things grow.
+        </p>
+      )}
+
+      {/* Session count caption */}
+      {data && data.flowers.length > 0 && (
+        <p
+          style={{
+            fontFamily: "var(--ff-font-body)",
+            fontSize: "11px",
+            color: "var(--ff-ink-muted)",
+            textAlign: "center",
+            marginTop: "var(--ff-space-4)",
+            letterSpacing: "0.04em",
+          }}
+        >
+          {data.flowers.length} {data.flowers.length === 1 ? "session" : "sessions"} grown
+        </p>
+      )}
     </main>
+  );
+}
+
+// ─── Tree ───────────────────────────────────────────────────────────────────
+
+function TreeSVG({ tree }: { tree: TreeConfig }) {
+  const { x, trunkH, canopyRx } = tree;
+  const groundY = 170;
+  const trunkTop = groundY - trunkH;
+  const trunkW = Math.round(canopyRx * 0.22);
+
+  return (
+    <g>
+      {/* Trunk */}
+      <rect
+        x={x - trunkW / 2}
+        y={trunkTop}
+        width={trunkW}
+        height={trunkH}
+        rx="3"
+        fill="#9BA59A"
+        stroke="#6B8280"
+        strokeWidth="1"
+      />
+      {/* Three overlapping canopy ellipses */}
+      {[0, -canopyRx * 0.5, canopyRx * 0.5].map((dx, i) => (
+        <ellipse
+          key={i}
+          cx={x + dx * 0.4}
+          cy={trunkTop + canopyRx * 0.3 - i * canopyRx * 0.15}
+          rx={canopyRx - i * 3}
+          ry={Math.round((canopyRx - i * 3) * 0.8)}
+          fill="url(#canopyGrad)"
+          stroke="#3A8B7A"
+          strokeWidth="1"
+        />
+      ))}
+    </g>
+  );
+}
+
+// ─── Grass tuft ─────────────────────────────────────────────────────────────
+
+function GrassTuft({ slot }: { slot: GrassSlot }) {
+  const { x, y, height: h, tone } = slot;
+  return (
+    <g>
+      <path
+        d={`M${x},${y} C${x - 3},${y - h * 0.6} ${x + 2},${y - h * 0.4} ${x},${y - h}`}
+        fill="none"
+        stroke={tone}
+        strokeWidth="1.2"
+        strokeLinecap="round"
+      />
+      <path
+        d={`M${x + 4},${y + 2} C${x + 1},${y - h * 0.5 + 2} ${x + 6},${y - h * 0.3 + 2} ${x + 5},${y - h * 0.85 + 2}`}
+        fill="none"
+        stroke={tone}
+        strokeWidth="1"
+        strokeLinecap="round"
+      />
+    </g>
+  );
+}
+
+// ─── Flower dispatcher ───────────────────────────────────────────────────────
+
+function FlowerSVG({ flower }: { flower: FlowerRenderData }) {
+  const { x, y, scale, species, tone } = flower;
+  return (
+    <g transform={`translate(${x}, ${y})`}>
+      <g transform={`scale(${scale})`}>
+        <Stem groundOffset={0} />
+        <Leaves />
+        <FlowerHead species={species} tone={tone} />
+      </g>
+    </g>
+  );
+}
+
+function CompanionSVG({ companion }: { companion: CompanionRenderData }) {
+  const { x, y, scale, species, tone } = companion;
+  return (
+    <g transform={`translate(${x}, ${y})`}>
+      <g transform={`scale(${scale})`}>
+        <Stem groundOffset={0} />
+        <FlowerHead species={species} tone={tone} />
+      </g>
+    </g>
+  );
+}
+
+function Stem({ groundOffset }: { groundOffset: number }) {
+  return (
+    <line
+      x1="0" y1={groundOffset}
+      x2="0" y2="-30"
+      stroke="#3A8B7A"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+    />
+  );
+}
+
+function Leaves() {
+  return (
+    <g>
+      <path
+        d="M0,0 C-22,-16 -44,-10 -40,12 C-30,24 -10,22 -18,8 C-8,18 6,10 0,0 Z"
+        fill="url(#leafGrad)"
+        stroke="#3A8B7A"
+        strokeWidth="1"
+        transform="translate(0,-10) scale(0.5)"
+      />
+      <path
+        d="M0,0 C-22,-16 -44,-10 -40,12 C-30,24 -10,22 -18,8 C-8,18 6,10 0,0 Z"
+        fill="url(#leafGrad)"
+        stroke="#3A8B7A"
+        strokeWidth="1"
+        transform="translate(0,-10) scale(-0.5,0.5)"
+      />
+    </g>
+  );
+}
+
+function FlowerHead({ species, tone }: { species: Species; tone: ToneConfig }) {
+  const gradId = `petal-${tone.name}`;
+  switch (species) {
+    case "daisy":   return <Daisy gradId={gradId} tone={tone} />;
+    case "tulip":   return <Tulip gradId={gradId} tone={tone} />;
+    case "pompom":  return <Pompom gradId={gradId} tone={tone} />;
+    case "spike":   return <Spike gradId={gradId} tone={tone} />;
+  }
+}
+
+// ─── Tulip ───────────────────────────────────────────────────────────────────
+
+function Tulip({ gradId, tone }: { gradId: string; tone: ToneConfig }) {
+  return (
+    <path
+      d="M -8,0 C -10,-9 -8,-20 0,-22 C 8,-20 10,-9 8,0 C 5,-3 -5,-3 -8,0 Z"
+      fill={`url(#${gradId})`}
+      stroke={tone.outline}
+      strokeWidth="1"
+      transform="translate(0,-30)"
+    />
+  );
+}
+
+// ─── Daisy ───────────────────────────────────────────────────────────────────
+
+function Daisy({ gradId, tone }: { gradId: string; tone: ToneConfig }) {
+  const angles = [0, 45, 90, 135, 180, 225, 270, 315];
+  return (
+    <g transform="translate(0,-47)">
+      {angles.map((a) => (
+        <ellipse
+          key={a}
+          transform={`rotate(${a})`}
+          cx="0" cy="-17" rx="4" ry="16"
+          fill={`url(#${gradId})`}
+          stroke={tone.outline}
+          strokeWidth="1"
+        />
+      ))}
+      <circle r="8" fill={tone.outline400} stroke={tone.outline} strokeWidth="1" />
+    </g>
+  );
+}
+
+// ─── Pom-pom ─────────────────────────────────────────────────────────────────
+
+function Pompom({ gradId, tone }: { gradId: string; tone: ToneConfig }) {
+  return (
+    <g transform="translate(0,-52)">
+      <circle cx="0"   cy="-12" r="9" fill={`url(#${gradId})`} stroke={tone.outline} strokeWidth="1" />
+      <circle cx="-10" cy="-5"  r="8" fill={`url(#${gradId})`} stroke={tone.outline} strokeWidth="1" />
+      <circle cx="10"  cy="-5"  r="8" fill={`url(#${gradId})`} stroke={tone.outline} strokeWidth="1" />
+      <circle cx="-7"  cy="-18" r="7" fill={`url(#${gradId})`} stroke={tone.outline} strokeWidth="1" />
+      <circle cx="7"   cy="-18" r="7" fill={`url(#${gradId})`} stroke={tone.outline} strokeWidth="1" />
+      <circle cx="0"   cy="-22" r="6" fill={`url(#${gradId})`} stroke={tone.outline} strokeWidth="1" />
+      <circle cx="0"   cy="-8"  r="6" fill={tone.outline400}   stroke={tone.outline} strokeWidth="1" />
+    </g>
+  );
+}
+
+// ─── Spike cluster ───────────────────────────────────────────────────────────
+
+function Spike({ gradId, tone }: { gradId: string; tone: ToneConfig }) {
+  return (
+    <g transform="translate(0,-30)">
+      <ellipse cx="2"  cy="-22" rx="7"   ry="9"   fill={`url(#${gradId})`} stroke={tone.outline} strokeWidth="1" />
+      <ellipse cx="-2" cy="-38" rx="6.5" ry="8.5" fill={`url(#${gradId})`} stroke={tone.outline} strokeWidth="1" />
+      <ellipse cx="2"  cy="-53" rx="6"   ry="8"   fill={`url(#${gradId})`} stroke={tone.outline} strokeWidth="1" />
+      <ellipse cx="-1" cy="-66" rx="5"   ry="7"   fill={`url(#${gradId})`} stroke={tone.outline} strokeWidth="1" />
+      <ellipse cx="1"  cy="-77" rx="4"   ry="6"   fill={`url(#${gradId})`} stroke={tone.outline} strokeWidth="1" />
+    </g>
+  );
+}
+
+// ─── Ghost preview (first visit, no sessions) ────────────────────────────────
+
+function GhostDaisy() {
+  const angles = [0, 45, 90, 135, 180, 225, 270, 315];
+  return (
+    <g transform="translate(340, 345)" opacity="0.2">
+      <g transform="scale(1.6)">
+        <line x1="0" y1="0" x2="0" y2="-30" stroke="#3A8B7A" strokeWidth="1.8" strokeLinecap="round" />
+        <g transform="translate(0,-47)">
+          {angles.map((a) => (
+            <ellipse
+              key={a}
+              transform={`rotate(${a})`}
+              cx="0" cy="-17" rx="4" ry="16"
+              fill="none"
+              stroke="#D98FA0"
+              strokeWidth="1"
+              strokeDasharray="3 3"
+            />
+          ))}
+          <circle r="8" fill="none" stroke="#D98FA0" strokeWidth="1" strokeDasharray="3 3" />
+        </g>
+      </g>
+    </g>
   );
 }
