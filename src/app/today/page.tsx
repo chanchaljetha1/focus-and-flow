@@ -5,6 +5,14 @@ import { useRouter } from "next/navigation";
 import { getTodayDay, getDay, saveDay, Day, DayTask } from "@/lib/db";
 import { getSessionCount } from "@/lib/progressive";
 
+function getTimeOfDayImage(): string {
+  const h = new Date().getHours();
+  if (h >= 5 && h < 12) return "/images/Morning.png";
+  if (h >= 12 && h < 17) return "/images/afternoon.png";
+  if (h >= 17 && h < 21) return "/images/Evening.png";
+  return "/images/Night.png";
+}
+
 function dateKey(daysAgo = 0): string {
   const d = new Date();
   d.setDate(d.getDate() - daysAgo);
@@ -315,19 +323,20 @@ export default function TodayPage() {
         })}
       </div>
 
-      {/* Today image — fills space between tasks and Start button */}
+      {/* Today image — flex: 1 fills space between tasks and Start button */}
       <div
         style={{
           position: "relative",
+          flex: 1,
           width: "100%",
-          height: "160px",
+          minHeight: "120px",
           borderRadius: "var(--ff-radius-md)",
           overflow: "hidden",
           margin: "var(--ff-space-6) 0",
         }}
       >
         <img
-          src="/images/today-header.png"
+          src={getTimeOfDayImage()}
           alt=""
           style={{
             width: "100%",
