@@ -303,7 +303,7 @@ export default function RhythmPage() {
             </p>
           )}
 
-          {/* Session count stats — counts only, no bars or streaks */}
+          {/* Session count stats — plain counts only, no bars or charts */}
           {loaded && (
             <div
               style={{
