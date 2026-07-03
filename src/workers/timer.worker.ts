@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 
 type WorkerIncoming =
-  | { type: "START"; duration: number }
+  | { type: "START"; duration: number; elapsedMs?: number }
   | { type: "PAUSE" }
   | { type: "RESUME" };
 
@@ -42,7 +42,7 @@ self.onmessage = (e: MessageEvent<WorkerIncoming>) => {
 
   if (msg.type === "START") {
     totalDurationMs = msg.duration * 60 * 1000;
-    startTime = performance.now();
+    startTime = performance.now() - (msg.elapsedMs ?? 0);
     totalPausedMs = 0;
     pausedAt = null;
     startInterval();
