@@ -191,7 +191,7 @@ export async function getGardenState(): Promise<GardenState> {
     .filter((v): v is number => v !== null);
 
   return {
-    totalSessions: completed.length,
+    totalSessions: completed.reduce((acc, s) => acc + (s.plannedDuration >= 50 ? 2 : 1), 0),
     allThreeTaskDaySessionIndices,
     weeksWith1PlusSession: weekSet.size,
     firstSessionDate,
