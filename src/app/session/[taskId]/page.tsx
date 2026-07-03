@@ -15,6 +15,32 @@ import {
 
 const CIRCUMFERENCE = 2 * Math.PI * 90; // 565.49
 
+const SUSPENDED_KEY = "ff_suspended";
+
+interface SuspendedSession {
+  taskId: string;
+  taskName: string;
+  slot: number;
+  durationMin: number;
+  elapsedMs: number;
+  interruptions: { leftAt: number; returnedAt: number }[];
+  sound: string;
+  date: string; // YYYY-MM-DD
+}
+
+function readSuspended(): SuspendedSession | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(SUSPENDED_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as SuspendedSession;
+  } catch {
+    return null;
+  }
+}
+
+const VALID_DURATIONS = [15, 25, 50];
+
 const SOUND_OPTIONS: { id: SoundName; label: string }[] = [
   { id: "rain",             label: "Rain" },
   { id: "forest",           label: "Forest" },
@@ -40,29 +66,42 @@ function SessionContent() {
   const taskId = typeof params.taskId === "string" ? params.taskId : "free";
   const taskName = searchParams.get("name") ?? "";
   const slotIndex = parseInt(searchParams.get("slot") ?? "-1", 10);
-  const isLight = searchParams.get("light") === "1";
-  const totalDuration = isLight ? 15 : 25; // minutes
+  const resumeFlag = searchParams.get("resume") === "1";
+
+  // Lazily read any suspended session once, on first render only.
+  const [suspendedInit] = useState<SuspendedSession | null>(() =>
+    resumeFlag ? readSuspended() : null
+  );
+
+  const durParam = parseInt(searchParams.get("dur") ?? "25", 10);
+  const validDur = VALID_DURATIONS.includes(durParam) ? durParam : 25;
+  // A resumed session's localStorage record is the more specific/authoritative
+  // source if it ever disagrees with the URL's dur param.
+  const totalDuration = suspendedInit?.durationMin ?? validDur;
   const totalDurationMs = totalDuration * 60 * 1000;
+  const elapsedOffsetMs = suspendedInit?.elapsedMs ?? 0;
 
   const workerRef = useRef<Worker | null>(null);
   const startWallTime = useRef<number>(Date.now());
-  const interruptionsRef = useRef<Interruption[]>([]);
+  const interruptionsRef = useRef<Interruption[]>(suspendedInit?.interruptions ?? []);
   const leftAtRef = useRef<number | null>(null);
   const sessionSavedRef = useRef(false);
 
-  const [remaining, setRemaining] = useState(totalDurationMs);
-  const [elapsed, setElapsed] = useState(0);
+  const [remaining, setRemaining] = useState(totalDurationMs - elapsedOffsetMs);
+  const [elapsed, setElapsed] = useState(elapsedOffsetMs);
   const [isPaused, setIsPaused] = useState(false);
   const [isComplete, setIsComplete] = useState(false);
   const [showGarden, setShowGarden] = useState(false);
-  const [sound, setSound] = useState<SoundName>("rain");
-  const [focusSummary, setFocusSummary] = useState<string | null>(null);
+  const [sound, setSound] = useState<SoundName>(
+    (suspendedInit?.sound as SoundName) ?? "quiet-momentum"
+  );
+  const [sessionNumber, setSessionNumber] = useState<number | null>(null);
 
   // Derived arc value
   const dashOffset = isComplete ? 0 : CIRCUMFERENCE * (remaining / totalDurationMs);
 
   const saveSessionAndAdvance = useCallback(
-    async (finalElapsed: number) => {
+    async (finalElapsed: number, markTaskComplete = false) => {
       if (sessionSavedRef.current) return;
       sessionSavedRef.current = true;
 
@@ -91,7 +130,13 @@ function SessionContent() {
       if (slotIndex >= 0) {
         const today = await getTodayDay();
         const updatedTasks = today.tasks.map((t, i) =>
-          i === slotIndex ? { ...t, sessionCount: t.sessionCount + 1 } : t
+          i === slotIndex
+            ? {
+                ...t,
+                sessionCount: t.sessionCount + 1,
+                ...(markTaskComplete ? { completed: true } : {}),
+              }
+            : t
         );
         await saveDay({ ...today, tasks: updatedTasks, sessionCount: today.sessionCount + 1 });
       }
@@ -99,12 +144,27 @@ function SessionContent() {
     [taskId, taskName, totalDuration, slotIndex, sound]
   );
 
+  // Session counter: load today's Day on mount to compute "Session {n} today."
+  useEffect(() => {
+    let cancelled = false;
+    getTodayDay().then((day) => {
+      if (cancelled) return;
+      setSessionNumber(day.sessionCount + 1);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // Boot: init worker + audio
   useEffect(() => {
     initAudio(); // ensure AudioContext exists for completion chime even if Silence selected
-    setSound(getLastSound()); // pre-select last used sound in UI, but don't auto-play
 
-    startWallTime.current = Date.now();
+    const initialSound = (suspendedInit?.sound as SoundName) ?? getLastSound();
+    setSound(initialSound);
+    playLoop(initialSound); // autoplay — sound already started from an explicit "Start Focusing" tap upstream
+
+    startWallTime.current = Date.now() - elapsedOffsetMs;
 
     function handleTimerMessage(msg: { type: string; remaining?: number; elapsed?: number }) {
       if (msg.type === "TICK") {
@@ -112,16 +172,7 @@ function SessionContent() {
         setElapsed(msg.elapsed!);
       }
       if (msg.type === "COMPLETE") {
-        const interruptions = interruptionsRef.current;
-        const interruptedMs = interruptions.reduce(
-          (acc, i) => acc + (i.returnedAt - i.leftAt),
-          0
-        );
-        const actualMin = Math.round((totalDurationMs - interruptedMs) / 1000 / 60);
-
-        if (interruptions.length > 0) {
-          setFocusSummary(`${actualMin} of ${totalDuration} minutes in focus.`);
-        }
+        if (resumeFlag) localStorage.removeItem(SUSPENDED_KEY);
 
         setIsComplete(true);
         setElapsed(totalDurationMs);
@@ -135,12 +186,8 @@ function SessionContent() {
           const isFirstSession = getSessionCount() === 1;
           const gardenDelay = isFirstSession ? 2000 : 1500;
 
-          // Build break URL with focus integrity data if there were interruptions
           let breakUrl = `/break?taskId=${encodeURIComponent(taskId)}&name=${encodeURIComponent(taskName)}&slot=${slotIndex}`;
           if (isFirstSession) breakUrl += "&firstSession=1";
-          if (interruptions.length > 0) {
-            breakUrl += `&focusMin=${actualMin}&totalMin=${totalDuration}`;
-          }
 
           setTimeout(() => router.push(breakUrl), gardenDelay);
         }, 600);
@@ -148,7 +195,9 @@ function SessionContent() {
     }
 
     let fallbackInterval: ReturnType<typeof setInterval> | null = null;
-    let fallbackStart = performance.now();
+    // Mirrors the worker's elapsedMs offset: back-date the wall-clock start
+    // point so a resumed session's elapsed time picks up where it left off.
+    const fallbackStart = performance.now() - elapsedOffsetMs;
     let fallbackPausedMs = 0;
     let fallbackPausedAt: number | null = null;
 
@@ -158,10 +207,9 @@ function SessionContent() {
       );
       workerRef.current = worker;
       worker.onmessage = (e: MessageEvent) => handleTimerMessage(e.data);
-      worker.postMessage({ type: "START", duration: totalDuration });
+      worker.postMessage({ type: "START", duration: totalDuration, elapsedMs: elapsedOffsetMs });
     } else {
       // Fallback: setInterval with wall-clock tracking
-      fallbackStart = performance.now();
       fallbackInterval = setInterval(() => {
         const now = performance.now();
         const elapsed = now - fallbackStart - fallbackPausedMs;
@@ -209,16 +257,47 @@ function SessionContent() {
     return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
   }, [isComplete]);
 
-  function handlePause() {
-    if (isPaused) {
-      workerRef.current?.postMessage({ type: "RESUME" });
-      playLoop(sound);
-      setIsPaused(false);
-    } else {
-      workerRef.current?.postMessage({ type: "PAUSE" });
-      stopLoop();
-      setIsPaused(true);
-    }
+  function handlePauseClick() {
+    workerRef.current?.postMessage({ type: "PAUSE" });
+    stopLoop();
+    setIsPaused(true);
+  }
+
+  function handleKeepGoing() {
+    workerRef.current?.postMessage({ type: "RESUME" });
+    playLoop(sound);
+    setIsPaused(false);
+  }
+
+  function handleComeBackLater() {
+    stopLoop();
+    workerRef.current?.terminate();
+
+    const suspended: SuspendedSession = {
+      taskId,
+      taskName,
+      slot: slotIndex,
+      durationMin: totalDuration,
+      elapsedMs: elapsed,
+      interruptions: interruptionsRef.current,
+      sound,
+      date: new Date().toISOString().split("T")[0],
+    };
+    localStorage.setItem(SUSPENDED_KEY, JSON.stringify(suspended));
+
+    router.push("/today");
+  }
+
+  async function handleTaskComplete() {
+    stopLoop();
+    workerRef.current?.terminate();
+
+    await saveSessionAndAdvance(elapsed, true);
+
+    if (resumeFlag) localStorage.removeItem(SUSPENDED_KEY);
+
+    const breakUrl = `/break?taskComplete=1&taskId=${encodeURIComponent(taskId)}&name=${encodeURIComponent(taskName)}&slot=${slotIndex}`;
+    router.push(breakUrl);
   }
 
   function handleSoundChange(newSound: SoundName) {
@@ -240,22 +319,61 @@ function SessionContent() {
         overflow: "hidden",
       }}
     >
-      {/* Task name */}
-      <p
+      {/* Task name + session counter */}
+      <div
         style={{
-          fontFamily: "var(--ff-font-display)",
-          fontSize: "22px",
-          fontWeight: 300,
-          letterSpacing: "-0.02em",
-          lineHeight: 1.3,
-          color: "var(--ff-ink)",
-          margin: "var(--ff-space-6) 0 0",
-          textAlign: "center",
-          maxWidth: "320px",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          gap: "6px",
+          marginTop: "var(--ff-space-6)",
         }}
       >
-        {taskName || "Free focus"}
-      </p>
+        <p
+          style={{
+            fontFamily: "var(--ff-font-display)",
+            fontSize: "22px",
+            fontWeight: 300,
+            letterSpacing: "-0.02em",
+            lineHeight: 1.3,
+            color: "var(--ff-ink)",
+            margin: 0,
+            textAlign: "center",
+            maxWidth: "320px",
+          }}
+        >
+          {taskName || "Free focus"}
+        </p>
+
+        {sessionNumber !== null && (
+          <p
+            style={{
+              fontFamily: "var(--ff-font-body)",
+              fontSize: "12px",
+              color: "var(--ff-ink-muted)",
+              textAlign: "center",
+              margin: 0,
+            }}
+          >
+            Session {sessionNumber} today.
+          </p>
+        )}
+
+        {sessionNumber !== null && sessionNumber >= 4 && (
+          <p
+            style={{
+              fontFamily: "var(--ff-font-body)",
+              fontSize: "12px",
+              color: "var(--ff-ink-muted)",
+              textAlign: "center",
+              margin: 0,
+              animation: "ff-strong-day-fade 4s ease forwards",
+            }}
+          >
+            A strong day.
+          </p>
+        )}
+      </div>
 
       {/* SVG Arc + Timer */}
       <div style={{ position: "relative", width: 200, height: 200 }}>
@@ -314,22 +432,6 @@ function SessionContent() {
         </div>
       </div>
 
-      {/* Focus integrity summary — only when complete and there were interruptions */}
-      {isComplete && focusSummary && (
-        <p
-          style={{
-            fontFamily: "var(--ff-font-body)",
-            fontSize: "12px",
-            color: "var(--ff-ink-muted)",
-            textAlign: "center",
-            margin: 0,
-            animation: "ff-fade-in 400ms ease 700ms both",
-          }}
-        >
-          {focusSummary}
-        </p>
-      )}
-
       {/* Bottom controls */}
       <div
         style={{
@@ -373,23 +475,93 @@ function SessionContent() {
           ))}
         </div>
 
-        {/* Pause button */}
-        {!isComplete && (
-          <button
-            onClick={handlePause}
+        {/* Session controls */}
+        {!isComplete && !isPaused && (
+          <div
             style={{
-              background: "none",
-              border: "none",
-              fontFamily: "var(--ff-font-body)",
-              fontSize: "14px",
-              color: "var(--ff-ink-muted)",
-              cursor: "pointer",
-              padding: "8px 16px",
-              minHeight: "44px",
+              display: "flex",
+              gap: "var(--ff-space-3)",
+              justifyContent: "center",
             }}
           >
-            {isPaused ? "Resume" : "Pause"}
-          </button>
+            <button
+              onClick={handlePauseClick}
+              style={{
+                background: "none",
+                border: "none",
+                fontFamily: "var(--ff-font-body)",
+                fontSize: "14px",
+                color: "var(--ff-ink-muted)",
+                cursor: "pointer",
+                padding: "8px 16px",
+                minHeight: "44px",
+              }}
+            >
+              Pause
+            </button>
+            <button
+              onClick={handleTaskComplete}
+              style={{
+                background: "none",
+                border: "none",
+                fontFamily: "var(--ff-font-body)",
+                fontSize: "14px",
+                color: "var(--ff-ink-muted)",
+                cursor: "pointer",
+                padding: "8px 16px",
+                minHeight: "44px",
+              }}
+            >
+              Task complete
+            </button>
+          </div>
+        )}
+
+        {!isComplete && isPaused && (
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              gap: "var(--ff-space-3)",
+              width: "100%",
+            }}
+          >
+            <button
+              onClick={handleKeepGoing}
+              style={{
+                width: "100%",
+                padding: "14px 0",
+                background: "var(--ff-ocean-600)",
+                color: "var(--ff-white)",
+                border: "none",
+                borderRadius: "var(--ff-radius-pill)",
+                fontFamily: "var(--ff-font-body)",
+                fontSize: "15px",
+                fontWeight: 500,
+                letterSpacing: "0.01em",
+                cursor: "pointer",
+                minHeight: "48px",
+              }}
+            >
+              Keep going
+            </button>
+            <button
+              onClick={handleComeBackLater}
+              style={{
+                background: "none",
+                border: "none",
+                fontFamily: "var(--ff-font-body)",
+                fontSize: "14px",
+                color: "var(--ff-ink-muted)",
+                cursor: "pointer",
+                padding: "8px 16px",
+                minHeight: "44px",
+              }}
+            >
+              Come back later
+            </button>
+          </div>
         )}
       </div>
 
@@ -421,9 +593,11 @@ function SessionContent() {
           60%  { opacity: 1; transform: scale(1.1) translateY(-4px); }
           100% { opacity: 0; transform: scale(1) translateY(-12px); }
         }
-        @keyframes ff-fade-in {
-          from { opacity: 0; transform: translateY(4px); }
-          to   { opacity: 1; transform: translateY(0); }
+        @keyframes ff-strong-day-fade {
+          0%   { opacity: 0; }
+          10%  { opacity: 1; }
+          75%  { opacity: 1; }
+          100% { opacity: 0; }
         }
       `}</style>
     </main>
