@@ -27,20 +27,18 @@ function sessionCountToColor(count: number): string {
 
 function getTimeOfDayInsight(sessions: Session[]): string | null {
   const completed = sessions.filter((s) => s.completed);
-  if (completed.length < 10) return null;
 
-  // Only show if the user gets frequently interrupted (avg > 1 per session)
-  const totalInterruptions = completed.reduce(
-    (acc, s) => acc + s.interruptions.length,
-    0
+  // Gate: sessions must span at least 3 distinct days
+  const distinctDays = new Set(
+    completed.map((s) => new Date(s.startTime).toISOString().split("T")[0])
   );
-  if (totalInterruptions / completed.length <= 1) return null;
+  if (distinctDays.size < 3) return null;
 
   // Group by time of day: morning (5-12), afternoon (12-17), evening (17-24/0-5)
-  const buckets: Record<string, { totalFocusMin: number; count: number }> = {
-    morning: { totalFocusMin: 0, count: 0 },
-    afternoon: { totalFocusMin: 0, count: 0 },
-    evening: { totalFocusMin: 0, count: 0 },
+  const buckets: Record<string, { count: number }> = {
+    morning: { count: 0 },
+    afternoon: { count: 0 },
+    evening: { count: 0 },
   };
 
   for (const s of completed) {
@@ -48,23 +46,57 @@ function getTimeOfDayInsight(sessions: Session[]): string | null {
     const bucket = hour >= 5 && hour < 12 ? "morning"
       : hour >= 12 && hour < 17 ? "afternoon"
       : "evening";
-    buckets[bucket].totalFocusMin += s.actualFocusTime;
     buckets[bucket].count++;
   }
 
-  // Find the bucket with the highest average focus time (at least 3 sessions)
+  // Find the bucket with the most sessions
   let bestBucket: string | null = null;
-  let bestAvg = 0;
-  for (const [name, { totalFocusMin, count }] of Object.entries(buckets)) {
-    if (count < 3) continue;
-    const avg = totalFocusMin / count;
-    if (avg > bestAvg) {
-      bestAvg = avg;
+  let bestCount = 0;
+  for (const [name, { count }] of Object.entries(buckets)) {
+    if (count > bestCount) {
+      bestCount = count;
       bestBucket = name;
     }
   }
 
   return bestBucket;
+}
+
+// Monday-start week boundary, matching src/lib/db.ts's getWeekMonday() convention
+function getWeekStart(date: Date): Date {
+  const d = new Date(date);
+  d.setHours(0, 0, 0, 0);
+  const day = d.getDay(); // 0 = Sunday
+  const diff = day === 0 ? -6 : 1 - day;
+  d.setDate(d.getDate() + diff);
+  return d;
+}
+
+function getMonthStart(date: Date): Date {
+  const d = new Date(date);
+  d.setHours(0, 0, 0, 0);
+  d.setDate(1);
+  return d;
+}
+
+function getSessionCounts(sessions: Session[]): {
+  thisWeek: number;
+  thisMonth: number;
+  allTime: number;
+} {
+  const completed = sessions.filter((s) => s.completed);
+  const now = new Date();
+  const weekStart = getWeekStart(now).getTime();
+  const monthStart = getMonthStart(now).getTime();
+
+  let thisWeek = 0;
+  let thisMonth = 0;
+  for (const s of completed) {
+    if (s.startTime >= weekStart) thisWeek++;
+    if (s.startTime >= monthStart) thisMonth++;
+  }
+
+  return { thisWeek, thisMonth, allTime: completed.length };
 }
 
 function getBestFocusDay(sessions: Session[]): string | null {
@@ -113,6 +145,11 @@ export default function RhythmPage() {
   const [sessionsByDate, setSessionsByDate] = useState<Record<string, number>>({});
   const [bestDay, setBestDay] = useState<string | null>(null);
   const [timeOfDayInsight, setTimeOfDayInsight] = useState<string | null>(null);
+  const [sessionCounts, setSessionCounts] = useState({
+    thisWeek: 0,
+    thisMonth: 0,
+    allTime: 0,
+  });
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
@@ -126,6 +163,7 @@ export default function RhythmPage() {
       setSessionsByDate(map);
       setBestDay(getBestFocusDay(sessions));
       setTimeOfDayInsight(getTimeOfDayInsight(sessions));
+      setSessionCounts(getSessionCounts(sessions));
       setLoaded(true);
     });
   }, []);
@@ -249,7 +287,7 @@ export default function RhythmPage() {
             </p>
           )}
 
-          {/* Time-of-day insight — only when avg interruptions > 1 and 10+ sessions */}
+          {/* Time-of-day insight — shown once sessions span 3+ distinct days */}
           {loaded && timeOfDayInsight && (
             <p
               style={{
@@ -261,8 +299,54 @@ export default function RhythmPage() {
                 lineHeight: 1.6,
               }}
             >
-              You tend to focus longer in the {timeOfDayInsight}.
+              You tend to focus in the {timeOfDayInsight}.
             </p>
+          )}
+
+          {/* Session count stats — counts only, no bars or streaks */}
+          {loaded && (
+            <div
+              style={{
+                marginTop:
+                  bestDay || timeOfDayInsight
+                    ? "var(--ff-space-2)"
+                    : "var(--ff-space-8)",
+              }}
+            >
+              <p
+                style={{
+                  fontFamily: "var(--ff-font-body)",
+                  fontSize: "12px",
+                  color: "var(--ff-ink-muted)",
+                  textAlign: "center",
+                  lineHeight: 1.6,
+                }}
+              >
+                {sessionCounts.thisWeek} sessions this week.
+              </p>
+              <p
+                style={{
+                  fontFamily: "var(--ff-font-body)",
+                  fontSize: "12px",
+                  color: "var(--ff-ink-muted)",
+                  textAlign: "center",
+                  lineHeight: 1.6,
+                }}
+              >
+                {sessionCounts.thisMonth} sessions this month.
+              </p>
+              <p
+                style={{
+                  fontFamily: "var(--ff-font-body)",
+                  fontSize: "12px",
+                  color: "var(--ff-ink-muted)",
+                  textAlign: "center",
+                  lineHeight: 1.6,
+                }}
+              >
+                {sessionCounts.allTime} sessions all time.
+              </p>
+            </div>
           )}
         </div>
       </div>
