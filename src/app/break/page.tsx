@@ -29,6 +29,7 @@ function BreakContent() {
   const taskId = searchParams.get("taskId") ?? "free";
   const taskName = searchParams.get("name") ?? "";
   const slot = searchParams.get("slot") ?? "-1";
+  const dur = searchParams.get("dur") ?? "25";
   const isFirstSession = searchParams.get("firstSession") === "1";
   const isTaskComplete = searchParams.get("taskComplete") === "1";
 
@@ -76,6 +77,7 @@ function BreakContent() {
     const params = new URLSearchParams();
     if (taskName) params.set("name", taskName);
     if (slot !== "-1") params.set("slot", slot);
+    params.set("dur", dur);
     router.push(`/session/${encodeURIComponent(taskId)}?${params.toString()}`);
   }
 

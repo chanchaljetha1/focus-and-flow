@@ -287,7 +287,7 @@ export default function TodayPage() {
                 {/* Checkmark circle */}
                 <button
                   onClick={(e) => toggleComplete(i, e)}
-                  aria-label={slot.completed ? "Mark incomplete" : "Mark complete"}
+                  aria-label={slot.completed ? "Mark as not done" : "Mark complete"}
                   style={{
                     flexShrink: 0,
                     width: "20px",

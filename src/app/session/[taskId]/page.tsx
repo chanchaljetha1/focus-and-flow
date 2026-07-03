@@ -186,7 +186,7 @@ function SessionContent() {
           const isFirstSession = getSessionCount() === 1;
           const gardenDelay = isFirstSession ? 2000 : 1500;
 
-          let breakUrl = `/break?taskId=${encodeURIComponent(taskId)}&name=${encodeURIComponent(taskName)}&slot=${slotIndex}`;
+          let breakUrl = `/break?taskId=${encodeURIComponent(taskId)}&name=${encodeURIComponent(taskName)}&slot=${slotIndex}&dur=${totalDuration}`;
           if (isFirstSession) breakUrl += "&firstSession=1";
 
           setTimeout(() => router.push(breakUrl), gardenDelay);
@@ -296,7 +296,7 @@ function SessionContent() {
 
     if (resumeFlag) localStorage.removeItem(SUSPENDED_KEY);
 
-    const breakUrl = `/break?taskComplete=1&taskId=${encodeURIComponent(taskId)}&name=${encodeURIComponent(taskName)}&slot=${slotIndex}`;
+    const breakUrl = `/break?taskComplete=1&taskId=${encodeURIComponent(taskId)}&name=${encodeURIComponent(taskName)}&slot=${slotIndex}&dur=${totalDuration}`;
     router.push(breakUrl);
   }
 
