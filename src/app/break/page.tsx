@@ -3,6 +3,9 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { getSessionCount } from "@/lib/progressive";
+import { playBreakChime } from "@/lib/audio";
+
+const INTENT_OPTIONS = ["5 minutes", "15 minutes"];
 
 const SUGGESTIONS = [
   "Stretch",
@@ -27,14 +30,14 @@ function BreakContent() {
   const taskName = searchParams.get("name") ?? "";
   const slot = searchParams.get("slot") ?? "-1";
   const isFirstSession = searchParams.get("firstSession") === "1";
-  const focusMin = searchParams.get("focusMin");
-  const totalMin = searchParams.get("totalMin");
+  const isTaskComplete = searchParams.get("taskComplete") === "1";
 
   const [breakSeconds, setBreakSeconds] = useState(0);
   const [sessionCount, setSessionCount] = useState(0);
   const [resetNote, setResetNote] = useState("");
   const [showFirstMsg, setShowFirstMsg] = useState(isFirstSession);
   const [selectedActivity, setSelectedActivity] = useState<string | null>(null);
+  const [selectedIntent, setSelectedIntent] = useState<string | null>(null);
   const [showBreakAlert, setShowBreakAlert] = useState(false);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -59,6 +62,13 @@ function BreakContent() {
   useEffect(() => {
     if (breakSeconds === 300) {
       setShowBreakAlert(true);
+      playBreakChime("quick");
+    }
+  }, [breakSeconds]);
+
+  useEffect(() => {
+    if (breakSeconds === 900) {
+      playBreakChime("long");
     }
   }, [breakSeconds]);
 
@@ -141,7 +151,7 @@ function BreakContent() {
             textAlign: "center",
           }}
         >
-          Session complete.
+          {isTaskComplete ? "Task complete. Take a real break." : "Session complete."}
         </p>
 
         {/* Breathing animation */}
@@ -242,19 +252,43 @@ function BreakContent() {
           )}
         </div>
 
-        {/* Focus integrity summary — only if there were interruptions */}
-        {focusMin && totalMin && (
-          <p
+        {/* Intent pills — taskComplete variant only. Sets intention, not a countdown. */}
+        {isTaskComplete && (
+          <div
             style={{
-              fontFamily: "var(--ff-font-body)",
-              fontSize: "12px",
-              color: "var(--ff-ink-muted)",
-              margin: "var(--ff-space-4) 0 0",
-              textAlign: "center",
+              display: "flex",
+              justifyContent: "center",
+              gap: "var(--ff-space-2)",
+              width: "100%",
+              maxWidth: "320px",
             }}
           >
-            {focusMin} of {totalMin} minutes in focus.
-          </p>
+            {INTENT_OPTIONS.map((option) => {
+              const isSelected = selectedIntent === option;
+              return (
+                <button
+                  key={option}
+                  onClick={() => setSelectedIntent(isSelected ? null : option)}
+                  style={{
+                    padding: "10px 16px",
+                    borderRadius: "var(--ff-radius-pill)",
+                    background: isSelected ? "var(--ff-ocean-100)" : "var(--ff-stone-100)",
+                    color: isSelected ? "var(--ff-ocean-600)" : "var(--ff-ink-muted)",
+                    border: `1px solid ${isSelected ? "var(--ff-ocean-400)" : "transparent"}`,
+                    fontFamily: "var(--ff-font-body)",
+                    fontSize: "13px",
+                    textAlign: "center",
+                    cursor: "pointer",
+                    minHeight: "44px",
+                    flex: 1,
+                    transition: "background var(--ff-ease-micro), color var(--ff-ease-micro), border-color var(--ff-ease-micro)",
+                  }}
+                >
+                  {option}
+                </button>
+              );
+            })}
+          </div>
         )}
 
         {/* Your reset field — progressive disclosure at 3+ sessions */}
@@ -306,23 +340,25 @@ function BreakContent() {
           transition: isFirstSession ? "opacity 600ms ease" : "none",
         }}
       >
-        {/* Skip break — subtle text link */}
-        <button
-          onClick={handleBackToFocus}
-          style={{
-            background: "none",
-            border: "none",
-            fontFamily: "var(--ff-font-body)",
-            fontSize: "12px",
-            color: "var(--ff-ink-muted)",
-            cursor: "pointer",
-            padding: "var(--ff-space-2) 0",
-            minHeight: "44px",
-            letterSpacing: "0.01em",
-          }}
-        >
-          Skip break and start another session →
-        </button>
+        {/* Skip break — subtle text link. Hidden in the taskComplete variant. */}
+        {!isTaskComplete && (
+          <button
+            onClick={handleBackToFocus}
+            style={{
+              background: "none",
+              border: "none",
+              fontFamily: "var(--ff-font-body)",
+              fontSize: "12px",
+              color: "var(--ff-ink-muted)",
+              cursor: "pointer",
+              padding: "var(--ff-space-2) 0",
+              minHeight: "44px",
+              letterSpacing: "0.01em",
+            }}
+          >
+            Skip break and start another session →
+          </button>
+        )}
 
         <button
           onClick={handleDoneForNow}
