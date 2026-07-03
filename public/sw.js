@@ -14,8 +14,8 @@ const SHELL_URLS = [
 const AUDIO_URLS = [
   "/audio/rain.ogg",
   "/audio/lofi.ogg",
-  "/audio/brown-noise.ogg",
-  "/audio/cafe.ogg",
+  "/audio/still-jazz.ogg",
+  "/audio/quiet-momentum.ogg",
   "/audio/forest.ogg",
 ];
 
