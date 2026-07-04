@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { getTodayDay, getDay, saveDay, addSession, Day, DayTask } from "@/lib/db";
+import { getTodayDay, saveDay, addSession, Day, DayTask } from "@/lib/db";
 import { getSessionCount } from "@/lib/progressive";
 import { getTheme, setTheme, isSoundOn, setSoundOn, Theme } from "@/lib/settings";
 
@@ -104,10 +104,7 @@ export default function TodayPage() {
     setSoundOnState(isSoundOn());
 
     async function load() {
-      const [todayDay, yesterdayDay] = await Promise.all([
-        getTodayDay(),
-        getDay(dateKey(1)),
-      ]);
+      const todayDay = await getTodayDay();
 
       setSessionCount(getSessionCount());
 
@@ -136,9 +133,11 @@ export default function TodayPage() {
         }
       }
 
+      // Fresh start each day: load today's own slots as-is (a mid-day reload
+      // must never wipe in-progress work), but never carry tasks forward from a
+      // previous day. A new day has no Day record yet, so slots come up empty.
       const merged: TaskSlot[] = [0, 1, 2].map((i) => {
         const todayTask = todayDay.tasks[i];
-        const yesterdayTask = yesterdayDay?.tasks[i];
 
         if (todayTask) {
           return {
@@ -147,9 +146,6 @@ export default function TodayPage() {
             sessionCount: todayTask.sessionCount,
             completed: todayTask.completed ?? false,
           };
-        }
-        if (yesterdayTask?.name) {
-          return { id: `task-${i}-${Date.now() + i}`, name: yesterdayTask.name, sessionCount: 0, completed: false };
         }
         return emptySlot(i);
       });
@@ -210,6 +206,23 @@ export default function TodayPage() {
 
     if (target !== null && slots[target]?.name.trim()) {
       const task = slots[target];
+
+      // If this slot has a parked session waiting, resume it instead of starting
+      // fresh — otherwise the timer would restart from full duration and the
+      // parked progress would be silently discarded. Route every resume entry
+      // point (this button + the "session is waiting" link) through resume=1.
+      if (
+        suspended &&
+        suspended.slot === target &&
+        suspended.taskId === task.id &&
+        suspended.date === dateKey(0)
+      ) {
+        router.push(
+          `/session/${encodeURIComponent(suspended.taskId)}?resume=1&name=${encodeURIComponent(suspended.taskName)}&slot=${suspended.slot}&dur=${suspended.durationMin}`
+        );
+        return;
+      }
+
       router.push(
         `/session/${encodeURIComponent(task.id)}?name=${encodeURIComponent(task.name)}&slot=${target}&dur=${durationMin}`
       );

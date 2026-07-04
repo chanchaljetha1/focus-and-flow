@@ -39,8 +39,9 @@ function BreakContent() {
   const [showFirstMsg, setShowFirstMsg] = useState(isFirstSession);
   const [selectedActivity, setSelectedActivity] = useState<string | null>(null);
   const [selectedIntent, setSelectedIntent] = useState<string | null>(null);
-  const [showBreakAlert, setShowBreakAlert] = useState(false);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // Fires the gentle chime exactly once, when the chosen break length is reached.
+  const chimedRef = useRef(false);
 
   useEffect(() => {
     setSessionCount(getSessionCount());
@@ -60,18 +61,25 @@ function BreakContent() {
     return () => clearTimeout(t);
   }, [isFirstSession]);
 
+  // Reaching the chosen break length triggers the gentle chime — the only
+  // consequence. No failure state, no color change, no message if the user
+  // goes past it; the count-up timer just keeps going. If no length was picked,
+  // nothing chimes.
   useEffect(() => {
-    if (breakSeconds === 300) {
-      setShowBreakAlert(true);
-      playBreakChime("quick");
+    if (!selectedIntent || chimedRef.current) return;
+    const targetSec = selectedIntent === "5 minutes" ? 300 : 900;
+    if (breakSeconds >= targetSec) {
+      chimedRef.current = true;
+      playBreakChime(selectedIntent === "5 minutes" ? "quick" : "long");
     }
-  }, [breakSeconds]);
+  }, [breakSeconds, selectedIntent]);
 
-  useEffect(() => {
-    if (breakSeconds === 900) {
-      playBreakChime("long");
-    }
-  }, [breakSeconds]);
+  function handleSelectIntent(option: string) {
+    const next = selectedIntent === option ? null : option;
+    setSelectedIntent(next);
+    // A fresh target re-arms the chime (unless the user just cleared it).
+    chimedRef.current = next === null;
+  }
 
   function handleBackToFocus() {
     const params = new URLSearchParams();
@@ -156,36 +164,75 @@ function BreakContent() {
           {isTaskComplete ? "Task complete. Take a real break." : "Session complete."}
         </p>
 
-        {/* Breathing animation */}
+        {/* Take a real break. */}
+        <p
+          style={{
+            fontFamily: "var(--ff-font-body)",
+            fontSize: "14px",
+            color: "var(--ff-ink-soft)",
+            margin: 0,
+            textAlign: "center",
+          }}
+        >
+          Take a real break.
+        </p>
+
+        {/* Break-length buttons — one ocean ramp at two intensities: "same
+            action, two durations," not two competing choices. Tapping sets a
+            soft target for the count-up timer; it never counts down. */}
         <div
           style={{
             display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            gap: "var(--ff-space-4)",
+            justifyContent: "center",
+            gap: "var(--ff-space-3)",
+            width: "100%",
+            maxWidth: "320px",
           }}
         >
-          <div
-            style={{
-              width: "60px",
-              height: "60px",
-              borderRadius: "50%",
-              background: "var(--ff-ocean-200)",
-              animation: "breathe 4s ease-in-out infinite",
-            }}
-          />
-          <p
-            style={{
-              fontFamily: "var(--ff-font-body)",
-              fontSize: "14px",
-              color: "var(--ff-ink-soft)",
-              margin: 0,
-              textAlign: "center",
-            }}
-          >
-            Take a real break.
-          </p>
+          {INTENT_OPTIONS.map((option) => {
+            const isSelected = selectedIntent === option;
+            const isShort = option === "5 minutes";
+            return (
+              <button
+                key={option}
+                onClick={() => handleSelectIntent(option)}
+                aria-pressed={isSelected}
+                style={{
+                  flex: 1,
+                  padding: "12px 16px",
+                  borderRadius: "var(--ff-radius-pill)",
+                  background: isShort ? "var(--ff-ocean-200)" : "var(--ff-ocean-600)",
+                  color: isShort ? "var(--ff-ocean-800)" : "#FFFFFF",
+                  border: "none",
+                  fontFamily: "var(--ff-font-body)",
+                  fontSize: "14px",
+                  fontWeight: 500,
+                  textAlign: "center",
+                  cursor: "pointer",
+                  minHeight: "48px",
+                  boxShadow: isSelected
+                    ? "0 0 0 2px var(--ff-bg), 0 0 0 4px var(--ff-ocean-400)"
+                    : "none",
+                  transition: "box-shadow var(--ff-ease-micro)",
+                }}
+              >
+                {option}
+              </button>
+            );
+          })}
         </div>
+
+        {/* Breathing animation — design/timing unchanged, only repositioned
+            below the break-length buttons. */}
+        <div
+          style={{
+            width: "60px",
+            height: "60px",
+            borderRadius: "50%",
+            background: "var(--ff-ocean-200)",
+            animation: "breathe 4s ease-in-out infinite",
+          }}
+        />
 
         {/* Break suggestions */}
         <div
@@ -223,76 +270,6 @@ function BreakContent() {
           })}
         </div>
 
-        {/* Break timer */}
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "var(--ff-space-2)" }}>
-          <p
-            style={{
-              fontFamily: "var(--ff-font-body)",
-              fontSize: "32px",
-              fontWeight: 300,
-              color: showBreakAlert ? "var(--ff-ocean-600)" : "var(--ff-ink)",
-              margin: 0,
-              letterSpacing: "-0.02em",
-              transition: "color 400ms ease",
-            }}
-          >
-            {formatBreakTime(breakSeconds)}
-          </p>
-          {showBreakAlert && (
-            <p
-              style={{
-                fontFamily: "var(--ff-font-body)",
-                fontSize: "13px",
-                color: "var(--ff-ocean-600)",
-                margin: 0,
-                textAlign: "center",
-                animation: "ff-fade-in 400ms ease both",
-              }}
-            >
-              5 minutes. Time to go back.
-            </p>
-          )}
-        </div>
-
-        {/* Intent pills — taskComplete variant only. Sets intention, not a countdown. */}
-        {isTaskComplete && (
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "center",
-              gap: "var(--ff-space-2)",
-              width: "100%",
-              maxWidth: "320px",
-            }}
-          >
-            {INTENT_OPTIONS.map((option) => {
-              const isSelected = selectedIntent === option;
-              return (
-                <button
-                  key={option}
-                  onClick={() => setSelectedIntent(isSelected ? null : option)}
-                  style={{
-                    padding: "10px 16px",
-                    borderRadius: "var(--ff-radius-pill)",
-                    background: isSelected ? "var(--ff-ocean-100)" : "var(--ff-stone-100)",
-                    color: isSelected ? "var(--ff-ocean-600)" : "var(--ff-ink-muted)",
-                    border: `1px solid ${isSelected ? "var(--ff-ocean-400)" : "transparent"}`,
-                    fontFamily: "var(--ff-font-body)",
-                    fontSize: "13px",
-                    textAlign: "center",
-                    cursor: "pointer",
-                    minHeight: "44px",
-                    flex: 1,
-                    transition: "background var(--ff-ease-micro), color var(--ff-ease-micro), border-color var(--ff-ease-micro)",
-                  }}
-                >
-                  {option}
-                </button>
-              );
-            })}
-          </div>
-        )}
-
         {/* Your reset field — progressive disclosure at 3+ sessions */}
         {showResetField && (
           <div style={{ width: "100%", maxWidth: "320px" }}>
@@ -326,6 +303,20 @@ function BreakContent() {
             </p>
           </div>
         )}
+
+        {/* Break timer — always counts up, never down. No pressure to return. */}
+        <p
+          style={{
+            fontFamily: "var(--ff-font-body)",
+            fontSize: "32px",
+            fontWeight: 300,
+            color: "var(--ff-ink)",
+            margin: 0,
+            letterSpacing: "-0.02em",
+          }}
+        >
+          {formatBreakTime(breakSeconds)}
+        </p>
       </div>
 
       {/* Bottom buttons */}
@@ -385,10 +376,6 @@ function BreakContent() {
         @keyframes breathe {
           0%, 100% { transform: scale(1); opacity: 0.8; }
           50%       { transform: scale(1.33); opacity: 1; }
-        }
-        @keyframes ff-fade-in {
-          from { opacity: 0; transform: translateY(4px); }
-          to   { opacity: 1; transform: translateY(0); }
         }
       `}</style>
     </main>
