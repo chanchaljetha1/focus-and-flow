@@ -7,6 +7,14 @@ import { getSessionCount } from "@/lib/progressive";
 import { getTheme, setTheme, isSoundOn, setSoundOn, Theme } from "@/lib/settings";
 
 const SUSPENDED_KEY = "ff_suspended";
+const DURATION_KEY = "ff_duration";
+const VALID_DURATIONS = [15, 25, 50];
+
+function readPreferredDuration(): number {
+  if (typeof window === "undefined") return 25;
+  const stored = parseInt(localStorage.getItem(DURATION_KEY) ?? "", 10);
+  return VALID_DURATIONS.includes(stored) ? stored : 25;
+}
 
 interface SuspendedSession {
   taskId: string;
@@ -102,6 +110,7 @@ export default function TodayPage() {
     setTodayDate(today);
     setThemeState(getTheme());
     setSoundOnState(isSoundOn());
+    setDurationMin(readPreferredDuration());
 
     async function load() {
       const todayDay = await getTodayDay();
@@ -227,7 +236,9 @@ export default function TodayPage() {
         `/session/${encodeURIComponent(task.id)}?name=${encodeURIComponent(task.name)}&slot=${target}&dur=${durationMin}`
       );
     } else {
-      router.push("/session/free");
+      // Free focus must still honour the chosen session length — without the
+      // dur param the session screen falls back to the 25-minute default.
+      router.push(`/session/free?dur=${durationMin}`);
     }
   }
 
@@ -481,7 +492,10 @@ export default function TodayPage() {
           return (
             <button
               key={d.value}
-              onClick={() => setDurationMin(d.value)}
+              onClick={() => {
+                setDurationMin(d.value);
+                localStorage.setItem(DURATION_KEY, String(d.value));
+              }}
               style={{
                 flex: 1,
                 padding: "10px 0",
