@@ -18,11 +18,17 @@ function getLastNDates(n: number): string[] {
   return dates;
 }
 
+// Each intensity level gets a distinct hue, not just a lighter/darker shade of
+// the same colour — a green → teal → deep-blue progression reads as "more"
+// clearly in both light and dark mode, where a single-hue ramp collapsed. The
+// filled levels are fixed hexes (not theme tokens) so the ramp stays monotonic
+// regardless of theme; only the empty cell adapts to the background.
 function sessionCountToColor(count: number): string {
-  if (count === 0) return "var(--ff-stone-200)";
-  if (count === 1) return "var(--ff-ocean-100)";
-  if (count === 2) return "var(--ff-ocean-200)";
-  return "var(--ff-ocean-400)";
+  if (count <= 0) return "var(--ff-stone-100)";
+  if (count === 1) return "#BFE3A8"; // soft green
+  if (count === 2) return "#6BC7B0"; // mint-teal
+  if (count === 3) return "#3A9AAE"; // teal
+  return "#2E6E8E"; // deep blue
 }
 
 function getTimeOfDayInsight(sessions: Session[]): string | null {

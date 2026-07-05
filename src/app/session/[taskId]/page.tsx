@@ -413,17 +413,6 @@ function SessionContent() {
         >
           {isComplete ? "Done" : formatTime(remaining)}
         </span>
-
-        <span
-          style={{
-            fontFamily: "var(--ff-font-body)",
-            fontSize: "11px",
-            color: "var(--ff-ink-muted)",
-            letterSpacing: "0.02em",
-          }}
-        >
-          counting up in feeling, down in fact
-        </span>
       </div>
 
       {/* Bottom controls */}
@@ -469,19 +458,22 @@ function SessionContent() {
           ))}
         </div>
 
-        {/* Session controls. Each action is colored by meaning: Complete uses
-            the sage/mist growth tone (finishing feeds the garden); Pause stays
-            visually subordinate (outlined, not filled) but clearly legible. */}
-        {!isComplete && !isPaused && (
+        {/* Session controls. All three choices are always visible — no
+            two-step reveal. Complete uses the sage/mist growth tone (finishing
+            feeds the garden); Pause/Keep going is the outlined primary action;
+            Come back later stays visually subordinate (soft text pill) so
+            parking a session never competes with finishing it. */}
+        {!isComplete && (
           <div
             style={{
               display: "flex",
+              flexWrap: "wrap",
               gap: "var(--ff-space-3)",
               justifyContent: "center",
             }}
           >
             <button
-              onClick={handlePauseClick}
+              onClick={isPaused ? handleKeepGoing : handlePauseClick}
               style={{
                 display: "flex",
                 alignItems: "center",
@@ -498,9 +490,30 @@ function SessionContent() {
                 minHeight: "44px",
               }}
             >
-              <PauseIcon />
-              Pause
+              {isPaused ? <PlayIcon /> : <PauseIcon />}
+              {isPaused ? "Keep going" : "Pause"}
             </button>
+
+            <button
+              onClick={handleComeBackLater}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                background: "transparent",
+                color: "var(--ff-ink-muted)",
+                border: "1px solid var(--ff-ocean-100)",
+                borderRadius: "var(--ff-radius-pill)",
+                fontFamily: "var(--ff-font-body)",
+                fontSize: "14px",
+                fontWeight: 500,
+                cursor: "pointer",
+                padding: "8px 18px",
+                minHeight: "44px",
+              }}
+            >
+              Come back later
+            </button>
+
             <button
               onClick={handleTaskComplete}
               style={{
@@ -521,53 +534,6 @@ function SessionContent() {
             >
               <CheckIcon />
               Complete
-            </button>
-          </div>
-        )}
-
-        {!isComplete && isPaused && (
-          <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              gap: "var(--ff-space-3)",
-              width: "100%",
-            }}
-          >
-            <button
-              onClick={handleKeepGoing}
-              style={{
-                width: "100%",
-                padding: "14px 0",
-                background: "var(--ff-ocean-600)",
-                color: "var(--ff-white)",
-                border: "none",
-                borderRadius: "var(--ff-radius-pill)",
-                fontFamily: "var(--ff-font-body)",
-                fontSize: "15px",
-                fontWeight: 500,
-                letterSpacing: "0.01em",
-                cursor: "pointer",
-                minHeight: "48px",
-              }}
-            >
-              Keep going
-            </button>
-            <button
-              onClick={handleComeBackLater}
-              style={{
-                background: "none",
-                border: "none",
-                fontFamily: "var(--ff-font-body)",
-                fontSize: "14px",
-                color: "var(--ff-ink-muted)",
-                cursor: "pointer",
-                padding: "8px 16px",
-                minHeight: "44px",
-              }}
-            >
-              Come back later
             </button>
           </div>
         )}
@@ -638,6 +604,10 @@ function SessionContent() {
           15%  { opacity: 0.5; }
           70%  { opacity: 0.5; }
           100% { transform: translateY(24px); opacity: 0; }
+        }
+        @keyframes ff-stir {
+          0%   { transform: rotate(0deg); }
+          100% { transform: rotate(360deg); }
         }
       `}</style>
     </main>
@@ -840,8 +810,22 @@ function FocusBrew({
     : "transform 1s linear";
   const revealTransition = "opacity 1500ms ease";
 
+  // Deep (cold-coffee) is its own build-sequence scene, rendered separately.
+  if (kind === "cold-coffee") {
+    return <IcedCoffee fill={fill} seed={seed} isPaused={isPaused} isComplete={isComplete} />;
+  }
+
+  // Light + Standard share the espresso-machine scene. Both are enlarged 30%
+  // over the original footprint so the ritual reads at a glance.
+  const HOT_SCALE = 1.3;
+
   return (
-    <svg width="160" height="170" viewBox="0 0 200 212" aria-hidden="true">
+    <svg
+      width={160 * HOT_SCALE}
+      height={170 * HOT_SCALE}
+      viewBox="0 0 200 212"
+      aria-hidden="true"
+    >
       <defs>
         <clipPath id={clipId}>
           <path d={interior} />
@@ -1040,27 +1024,53 @@ function FocusBrew({
         </g>
       )}
 
-      {/* Cappuccino: steady pour that shortens as the cup fills */}
+      {/* Cappuccino: two steady streams pour from the twin spouts — one coffee
+          (brown), one milk (white) — each shortening as the cup fills. */}
       {kind === "cappuccino" && (
         <g style={{ opacity: brewing ? 1 : 0, transition: "opacity 700ms ease" }}>
+          {/* Coffee stream (brown) — left spout */}
           <rect
-            x={CX - 2.5}
+            x={CX - 8}
             y={56}
-            width={5}
-            rx={2.5}
+            width={4.5}
+            rx={2.25}
             fill={g.body}
             style={{ height: `${Math.max(surfaceY - 54, 0)}px`, transition: "height 1s linear" }}
           />
           <rect
-            x={CX - 0.8}
+            x={CX - 6.5}
             y={56}
-            width={1.6}
-            rx={0.8}
-            fill="#E8D4B0"
+            width={1.4}
+            rx={0.7}
+            fill="#6E4A2E"
+            opacity={0.5}
             style={{
               height: `${Math.max(surfaceY - 54, 0)}px`,
               transition: "height 1s linear",
               animation: "ff-stream-shimmer 1.6s ease-in-out infinite",
+              animationPlayState: brewing ? "running" : "paused",
+            }}
+          />
+          {/* Milk stream (white) — right spout */}
+          <rect
+            x={CX + 3.5}
+            y={56}
+            width={4.5}
+            rx={2.25}
+            fill="#F4ECDC"
+            style={{ height: `${Math.max(surfaceY - 54, 0)}px`, transition: "height 1s linear" }}
+          />
+          <rect
+            x={CX + 5}
+            y={56}
+            width={1.4}
+            rx={0.7}
+            fill="#FFFFFF"
+            opacity={0.7}
+            style={{
+              height: `${Math.max(surfaceY - 54, 0)}px`,
+              transition: "height 1s linear",
+              animation: "ff-stream-shimmer 1.9s ease-in-out infinite",
               animationPlayState: brewing ? "running" : "paused",
             }}
           />
@@ -1144,6 +1154,258 @@ function FocusBrew({
   );
 }
 
+// --- Deep: iced coffee, built in stages -------------------------------------
+// The Deep session assembles a tall iced coffee the way a café would, each
+// step revealing as the session fills: ice, a chocolate-syrup swirl, the
+// coffee pour, a milk marble, the straw, a gentle stir, and finally the domed
+// lid. Nothing depletes; the drink only ever gets more complete.
+function IcedCoffee({
+  fill,
+  seed,
+  isPaused,
+  isComplete,
+}: {
+  fill: number;
+  seed: number;
+  isPaused: boolean;
+  isComplete: boolean;
+}) {
+  // Tapered clear cup: wider at the rim, narrower at the base (café tumbler).
+  const RIM_Y = 54;
+  const BASE_Y = 196;
+  const RIM_HALF = 38;
+  const BASE_HALF = 27;
+  const CXX = 100;
+
+  // Interior path used to clip everything suspended in the drink.
+  const interior = `M ${CXX - RIM_HALF + 3} ${RIM_Y} L ${CXX - BASE_HALF + 3} ${BASE_Y} Q ${CXX} ${BASE_Y + 4} ${CXX + BASE_HALF - 3} ${BASE_Y} L ${CXX + RIM_HALF - 3} ${RIM_Y} Z`;
+
+  // Stage helper: 0 before `a`, 1 after `b`, smooth between.
+  const stage = (a: number, b: number) => Math.max(0, Math.min(1, (fill - a) / (b - a)));
+
+  const iceOn = stage(0.02, 0.12);
+  const syrupOn = stage(0.15, 0.3);
+  const milkOn = stage(0.5, 0.72);
+  const strawOn = stage(0.7, 0.82);
+  const stirOn = Math.min(stage(0.8, 0.86), 1 - stage(0.9, 0.95)); // brief swirl, then settles
+  const lidOn = stage(0.9, 1);
+
+  // Coffee (+ milk) liquid rises from the base, essentially full by ~72%;
+  // the remaining fill is the straw/stir/lid finishing ritual.
+  const liquidFrac = Math.min(fill / 0.72, 1);
+  const fillSpan = BASE_Y - (RIM_Y + 10);
+  const dy = (1 - liquidFrac) * fillSpan;
+
+  const running = !isPaused;
+
+  // Seeded ice cubes scattered through the cup, and syrup drizzle control points.
+  const { ice, syrup } = useMemo(() => {
+    const rnd = mulberry32(seed ^ 0x1ced);
+    const ice: { x: number; y: number; s: number; rot: number; dur: number; delay: number }[] = [];
+    for (let i = 0; i < 5; i++) {
+      ice.push({
+        x: CXX - 20 + rnd() * 40,
+        y: RIM_Y + 24 + rnd() * (BASE_Y - RIM_Y - 44),
+        s: 12 + rnd() * 6,
+        rot: -20 + rnd() * 40,
+        dur: 4.5 + rnd() * 2.5,
+        delay: rnd() * 2,
+      });
+    }
+    const syrup: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      const x0 = CXX - 22 + i * 22 + (rnd() - 0.5) * 8;
+      const y0 = RIM_Y + 20 + rnd() * 20;
+      syrup.push(
+        `M ${x0} ${y0} q ${-8 + rnd() * 4} 22 ${2 + rnd() * 4} 40 q ${8 - rnd() * 4} 18 ${-2} 34`
+      );
+    }
+    return { ice, syrup };
+  }, [seed]);
+
+  const clipId = "ff-iced-clip";
+  const blurId = "ff-iced-blur";
+  const ICE_SCALE = 1.2;
+
+  return (
+    <svg
+      width={160 * ICE_SCALE}
+      height={170 * ICE_SCALE}
+      viewBox="0 0 200 212"
+      aria-hidden="true"
+    >
+      <defs>
+        <clipPath id={clipId}>
+          <path d={interior} />
+        </clipPath>
+        <filter id={blurId} x="-40%" y="-40%" width="180%" height="180%">
+          <feGaussianBlur stdDeviation="3.5" />
+        </filter>
+      </defs>
+
+      {/* Ground shadow */}
+      <ellipse cx={CXX} cy={BASE_Y + 8} rx={BASE_HALF + 8} ry={3.5} fill="var(--ff-ocean-100)" opacity={0.5} />
+
+      {/* Faint cup interior wash (the clear vessel) */}
+      <path d={interior} fill="var(--ff-ocean-50)" opacity={0.35} />
+
+      {/* Coffee + milk liquid — one group rising as the session fills */}
+      <g clipPath={`url(#${clipId})`}>
+        <g style={{ transform: `translateY(${dy}px)`, transition: isComplete ? "transform var(--ff-ease-complete)" : "transform 1s linear" }}>
+          {/* Coffee body */}
+          <rect x={CXX - RIM_HALF - 4} y={RIM_Y} width={(RIM_HALF + 4) * 2} height={fillSpan + 60} fill="#7A5334" />
+          {/* Milk marble near the surface, blended in as milk is added */}
+          <rect
+            x={CXX - RIM_HALF - 4}
+            y={RIM_Y - 2}
+            width={(RIM_HALF + 4) * 2}
+            height={26}
+            fill="#EAD9BE"
+            opacity={milkOn * 0.55}
+            filter={`url(#${blurId})`}
+            style={{ transition: "opacity 1s ease" }}
+          />
+          <path
+            d={`M ${CXX - BASE_HALF} ${RIM_Y + 14} Q ${CXX} ${RIM_Y + 2} ${CXX + BASE_HALF} ${RIM_Y + 16}`}
+            fill="none"
+            stroke="#F4ECDC"
+            strokeWidth={5}
+            strokeLinecap="round"
+            opacity={milkOn * 0.5}
+            filter={`url(#${blurId})`}
+            style={{
+              transition: "opacity 1s ease",
+              animation: "ff-milk-drift 9s ease-in-out infinite",
+              animationPlayState: running ? "running" : "paused",
+              transformBox: "fill-box",
+              transformOrigin: "center",
+            }}
+          />
+        </g>
+      </g>
+
+      {/* Ice cubes — float in the cup, fade in first, bob gently */}
+      <g clipPath={`url(#${clipId})`} style={{ opacity: iceOn, transition: "opacity 900ms ease" }}>
+        {ice.map((c, i) => (
+          <g key={i} transform={`rotate(${c.rot} ${c.x} ${c.y})`}>
+            <rect
+              x={c.x - c.s / 2}
+              y={c.y - c.s / 2}
+              width={c.s}
+              height={c.s}
+              rx={3}
+              fill="var(--ff-ocean-50)"
+              opacity={0.72}
+              stroke="var(--ff-ocean-100)"
+              strokeWidth={1.5}
+              style={{
+                animation: `ff-ice-bob ${c.dur}s ease-in-out ${c.delay}s infinite`,
+                animationPlayState: running ? "running" : "paused",
+                transformBox: "fill-box",
+                transformOrigin: "center",
+              }}
+            />
+          </g>
+        ))}
+      </g>
+
+      {/* Chocolate syrup — drizzled swirls on the inside of the glass */}
+      <g clipPath={`url(#${clipId})`} style={{ opacity: syrupOn, transition: "opacity 900ms ease" }}>
+        {syrup.map((d, i) => (
+          <path key={i} d={d} fill="none" stroke="#5B3416" strokeWidth={3} strokeLinecap="round" opacity={0.7} />
+        ))}
+      </g>
+
+      {/* Gentle stir — a rotating swirl just before the lid goes on */}
+      {stirOn > 0.01 && (
+        <g clipPath={`url(#${clipId})`} style={{ opacity: stirOn * 0.7 }}>
+          <path
+            d={`M ${CXX - 12} ${RIM_Y + 20} A 12 6 0 1 1 ${CXX + 12} ${RIM_Y + 22}`}
+            fill="none"
+            stroke="#E8D9B8"
+            strokeWidth={2.5}
+            strokeLinecap="round"
+            style={{
+              transformOrigin: `${CXX}px ${RIM_Y + 20}px`,
+              animation: "ff-stir 1.6s linear infinite",
+              animationPlayState: running ? "running" : "paused",
+            }}
+          />
+        </g>
+      )}
+
+      {/* Glass outline over the liquid */}
+      <path
+        d={`M ${CXX - RIM_HALF} ${RIM_Y} L ${CXX - BASE_HALF} ${BASE_Y} Q ${CXX} ${BASE_Y + 6} ${CXX + BASE_HALF} ${BASE_Y} L ${CXX + RIM_HALF} ${RIM_Y}`}
+        fill="none"
+        stroke="var(--ff-ocean-600)"
+        strokeWidth={3}
+        strokeLinejoin="round"
+      />
+
+      {/* Straw — slides in through the drink toward the end */}
+      <g style={{ opacity: strawOn, transition: "opacity 900ms ease" }}>
+        <line
+          x1={CXX + 22}
+          y1={18}
+          x2={CXX + 8}
+          y2={BASE_Y - 16}
+          stroke="#CBA35C"
+          strokeWidth={6}
+          strokeLinecap="round"
+        />
+        <line
+          x1={CXX + 22}
+          y1={18}
+          x2={CXX + 30}
+          y2={10}
+          stroke="#CBA35C"
+          strokeWidth={6}
+          strokeLinecap="round"
+        />
+      </g>
+
+      {/* Domed lid — the final step, closing the cup */}
+      <g style={{ opacity: lidOn, transition: "opacity 900ms ease" }}>
+        <path
+          d={`M ${CXX - RIM_HALF - 2} ${RIM_Y} Q ${CXX} ${RIM_Y - 34} ${CXX + RIM_HALF + 2} ${RIM_Y} Z`}
+          fill="var(--ff-ocean-50)"
+          opacity={0.55}
+          stroke="var(--ff-ocean-600)"
+          strokeWidth={2.5}
+          strokeLinejoin="round"
+        />
+        <rect
+          x={CXX - RIM_HALF - 3}
+          y={RIM_Y - 2}
+          width={(RIM_HALF + 3) * 2}
+          height={7}
+          rx={3}
+          fill="var(--ff-surface)"
+          stroke="var(--ff-ocean-600)"
+          strokeWidth={2.5}
+        />
+      </g>
+
+      {/* Rim ellipse (drawn last of the glass so it reads on top when open) */}
+      {lidOn < 0.5 && (
+        <ellipse cx={CXX} cy={RIM_Y} rx={RIM_HALF} ry={6} fill="none" stroke="var(--ff-ocean-600)" strokeWidth={3} />
+      )}
+
+      {/* Condensation on the outer wall once the drink is mostly built */}
+      <g style={{ opacity: stage(0.4, 0.8) * 0.45, transition: "opacity 1500ms ease" }}>
+        {[
+          { cx: CXX + BASE_HALF * 0.8, cy: RIM_Y + 55, r: 2.6 },
+          { cx: CXX + BASE_HALF * 0.6, cy: RIM_Y + 90, r: 2 },
+          { cx: CXX - BASE_HALF * 0.75, cy: RIM_Y + 72, r: 2.3 },
+        ].map((d, i) => (
+          <circle key={i} cx={d.cx} cy={d.cy} r={d.r} fill="var(--ff-ocean-200)" />
+        ))}
+      </g>
+    </svg>
+  );
+}
+
 // Tabler-style outline icons (matches the codebase's inline-SVG idiom).
 // Both inherit their button's text color via currentColor.
 function PauseIcon() {
@@ -1161,6 +1423,24 @@ function PauseIcon() {
     >
       <rect x="6" y="5" width="4" height="14" rx="1" />
       <rect x="14" y="5" width="4" height="14" rx="1" />
+    </svg>
+  );
+}
+
+function PlayIcon() {
+  return (
+    <svg
+      width="17"
+      height="17"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M7 5l12 7-12 7V5z" />
     </svg>
   );
 }

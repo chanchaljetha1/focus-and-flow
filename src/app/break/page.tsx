@@ -38,7 +38,9 @@ function BreakContent() {
   const [resetNote, setResetNote] = useState("");
   const [showFirstMsg, setShowFirstMsg] = useState(isFirstSession);
   const [selectedActivity, setSelectedActivity] = useState<string | null>(null);
-  const [selectedIntent, setSelectedIntent] = useState<string | null>(null);
+  // Default to a 5-minute break so the timer has a soft target from the start;
+  // choosing 15 shifts the target. The count-up timer itself never pressures.
+  const [selectedIntent, setSelectedIntent] = useState<string | null>("5 minutes");
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   // Fires the gentle chime exactly once, when the chosen break length is reached.
   const chimedRef = useRef(false);
@@ -161,25 +163,13 @@ function BreakContent() {
             textAlign: "center",
           }}
         >
-          {isTaskComplete ? "Task complete. Take a real break." : "Session complete."}
+          {isTaskComplete ? "Task complete." : "Session complete."}
         </p>
 
-        {/* Take a real break. */}
-        <p
-          style={{
-            fontFamily: "var(--ff-font-body)",
-            fontSize: "14px",
-            color: "var(--ff-ink-soft)",
-            margin: 0,
-            textAlign: "center",
-          }}
-        >
-          Take a real break.
-        </p>
-
-        {/* Break-length buttons — one ocean ramp at two intensities: "same
-            action, two durations," not two competing choices. Tapping sets a
-            soft target for the count-up timer; it never counts down. */}
+        {/* Break-length buttons come first — 5 minutes is pre-selected. One
+            ocean ramp at two intensities: "same action, two durations," not two
+            competing choices. Tapping sets a soft target for the count-up timer;
+            it never counts down. */}
         <div
           style={{
             display: "flex",
@@ -221,6 +211,20 @@ function BreakContent() {
             );
           })}
         </div>
+
+        {/* Take a real break. — sits below the length options, per the flow:
+            "Task complete" → choose 5 / 15 → "Take a real break." */}
+        <p
+          style={{
+            fontFamily: "var(--ff-font-body)",
+            fontSize: "14px",
+            color: "var(--ff-ink-soft)",
+            margin: 0,
+            textAlign: "center",
+          }}
+        >
+          Take a real break.
+        </p>
 
         {/* Breathing animation — design/timing unchanged, only repositioned
             below the break-length buttons. */}

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { getTodayDay, saveDay, addSession, Day, DayTask } from "@/lib/db";
+import { getTodayDay, getDay, saveDay, addSession, getSessionCountsByTaskId, Day, DayTask } from "@/lib/db";
 import { getSessionCount } from "@/lib/progressive";
 import { getTheme, setTheme, isSoundOn, setSoundOn, Theme } from "@/lib/settings";
 
@@ -86,6 +86,29 @@ const THEME_OPTIONS: { label: string; value: "light" | "dark" | "system" }[] = [
   { label: "System", value: "system" },
 ];
 
+interface CarryOffer {
+  id: string;
+  name: string;
+}
+
+// Shown when every filled task is complete. No achievement or hustle framing —
+// the day is simply met; anything more is offered freely. Rotated by date so it
+// doesn't repeat back-to-back.
+const ALL_COMPLETE_MESSAGES = [
+  "Today is complete. Anything from here is yours, freely.",
+  "You've already shown up fully today. Whatever comes next asks nothing of you.",
+  "Three tasks met. This time is simply extra light.",
+  "Nothing left to prove today. Stay only if it feels good.",
+  "You did what you came to do. The rest of today belongs to you.",
+  "Today's version of enough has been met. Everything after this is a gift, not a task.",
+  "All three, touched. From here, focus is just something you enjoy.",
+];
+
+function dayOfYear(d: Date): number {
+  const start = new Date(d.getFullYear(), 0, 0);
+  return Math.floor((d.getTime() - start.getTime()) / 86400000);
+}
+
 export default function TodayPage() {
   const router = useRouter();
   const [slots, setSlots] = useState<TaskSlot[]>([
@@ -102,6 +125,13 @@ export default function TodayPage() {
   const [showSettings, setShowSettings] = useState(false);
   const [theme, setThemeState] = useState<Theme>("system");
   const [soundOn, setSoundOnState] = useState(true);
+  // Session dots come from the Session history (one source of truth), so a task
+  // carried over from yesterday shows its prior sessions immediately.
+  const [sessionCounts, setSessionCounts] = useState<Record<string, number>>({});
+  // Yesterday's uncompleted tasks, offered once in today's empty slots.
+  const [ghostAssign, setGhostAssign] = useState<Record<number, CarryOffer>>({});
+  // Task ids that carried over from a prior day — get the continued-task glyph.
+  const [continuedIds, setContinuedIds] = useState<Set<string>>(new Set());
   const inputRefs = useRef<(HTMLInputElement | null)[]>([null, null, null]);
   const persistRef = useRef(false);
 
@@ -160,6 +190,34 @@ export default function TodayPage() {
       });
 
       setSlots(merged);
+
+      // Session dots from history (one source of truth).
+      const counts = await getSessionCountsByTaskId();
+      setSessionCounts(counts);
+
+      // Yesterday Continuation Prompt: offer each of yesterday's uncompleted
+      // tasks once, in an empty slot, in original order. A task marked complete
+      // is never offered; session count is irrelevant to whether it qualifies.
+      const yesterday = await getDay(dateKey(1));
+      const priorIds = new Set<string>((yesterday?.tasks ?? []).map((t) => t.id));
+      setContinuedIds(priorIds);
+
+      const offers: CarryOffer[] = (yesterday?.tasks ?? [])
+        .filter((t) => t.name.trim() && !t.completed)
+        .map((t) => ({ id: t.id, name: t.name }));
+
+      const emptyIdx = merged
+        .map((s, i) => (s.name.trim() ? -1 : i))
+        .filter((i) => i >= 0);
+      const assign: Record<number, CarryOffer> = {};
+      offers.forEach((o, k) => {
+        // Don't re-offer a task that's already sitting in today's slots
+        // (e.g. it was accepted earlier today, before a reload).
+        const alreadyHere = merged.some((s) => s.id === o.id);
+        if (!alreadyHere && emptyIdx[k] !== undefined) assign[emptyIdx[k]] = o;
+      });
+      setGhostAssign(assign);
+
       setLoaded(true);
     }
 
@@ -194,9 +252,31 @@ export default function TodayPage() {
   }
 
   function handleCardClick(index: number) {
-    if (slots[index]?.completed) return;
+    // Completion is a soft layer — completed tasks stay tappable and can still
+    // be edited or run against; nothing is blocked.
     setSelectedIndex(index);
     inputRefs.current[index]?.focus();
+  }
+
+  // Accepting a yesterday-continuation offer: the tap is the "yes." The slot
+  // reopens the *same task identity* (same id), so its prior sessions surface
+  // immediately as filled dots, and it picks up the continued-task glyph.
+  function handleAcceptGhost(index: number, offer: CarryOffer) {
+    setSlots((prev) =>
+      prev.map((s, i) =>
+        i === index
+          ? { id: offer.id, name: offer.name, sessionCount: 0, completed: false }
+          : s
+      )
+    );
+    setContinuedIds((prev) => new Set(prev).add(offer.id));
+    setGhostAssign((prev) => {
+      const next = { ...prev };
+      delete next[index];
+      return next;
+    });
+    setSelectedIndex(index);
+    setTimeout(() => inputRefs.current[index]?.focus(), 0);
   }
 
   function toggleComplete(index: number, e: React.MouseEvent) {
@@ -207,10 +287,21 @@ export default function TodayPage() {
   }
 
   function handleStartFocusing() {
+    // When every filled task is complete, the primary action is Free Focus —
+    // an untracked-target session (still logged, still feeds the garden).
+    if (allTasksComplete) {
+      router.push(`/session/free?dur=${durationMin}`);
+      return;
+    }
+
     let target = selectedIndex;
-    if (target === null || !slots[target]?.name.trim() || slots[target]?.completed) {
-      const firstFilled = slots.findIndex((s) => s.name.trim() && !s.completed);
-      target = firstFilled >= 0 ? firstFilled : null;
+    // Default to the first unfinished task, but honour an explicit selection of
+    // a completed one (running a session against it is allowed, just not the
+    // default).
+    if (target === null || !slots[target]?.name.trim()) {
+      const firstOpen = slots.findIndex((s) => s.name.trim() && !s.completed);
+      target = firstOpen >= 0 ? firstOpen : slots.findIndex((s) => s.name.trim());
+      if (target < 0) target = null;
     }
 
     if (target !== null && slots[target]?.name.trim()) {
@@ -244,6 +335,17 @@ export default function TodayPage() {
 
   const showGoodPrompt = sessionCount >= 5 && selectedIndex !== null;
   const todayLabel = todayDate ? formatDate(todayDate) : "";
+
+  const filledSlots = slots.filter((s) => s.name.trim());
+  const allTasksComplete =
+    loaded && filledSlots.length > 0 && filledSlots.every((s) => s.completed);
+  const allCompleteMessage =
+    ALL_COMPLETE_MESSAGES[dayOfYear(new Date()) % ALL_COMPLETE_MESSAGES.length];
+
+  // Dots reflect the Session history for this task id (falls back to the
+  // slot's own counter), so continued tasks show prior sessions right away.
+  const dotCount = (s: TaskSlot) =>
+    Math.max(s.sessionCount, sessionCounts[s.id] ?? 0);
 
   return (
     <main
@@ -291,34 +393,53 @@ export default function TodayPage() {
       <div style={{ display: "flex", flexDirection: "column", gap: "var(--ff-gap-tasks)" }}>
         {slots.map((slot, i) => {
           const isSelected = selectedIndex === i;
+          const completed = slot.completed;
+          const ghost = ghostAssign[i];
+          const showGhost = !!ghost && !slot.name.trim();
+          const isContinued = !!slot.name.trim() && continuedIds.has(slot.id);
+          const count = dotCount(slot);
+
+          const cardBg = completed
+            ? "var(--ff-mist-50)"
+            : isSelected
+            ? "var(--ff-ocean-100)"
+            : "var(--ff-surface)";
+          const cardBorder = completed
+            ? "var(--ff-mist-100)"
+            : isSelected
+            ? "var(--ff-ocean-400)"
+            : "var(--ff-ocean-100)";
+
           return (
             <div key={slot.id}>
               <div
-                onClick={() => handleCardClick(i)}
+                onClick={() =>
+                  showGhost ? handleAcceptGhost(i, ghost!) : handleCardClick(i)
+                }
                 style={{
                   display: "flex",
                   alignItems: "center",
                   padding: "var(--ff-padding-card)",
-                  background: isSelected ? "var(--ff-ocean-100)" : "var(--ff-surface)",
-                  border: `0.5px solid ${isSelected ? "var(--ff-ocean-400)" : "var(--ff-ocean-100)"}`,
+                  background: cardBg,
+                  border: `0.5px solid ${cardBorder}`,
                   borderRadius: "var(--ff-radius-md)",
                   gap: "var(--ff-space-3)",
-                  cursor: "text",
+                  cursor: showGhost ? "pointer" : "text",
                   transition: "border-color var(--ff-ease-micro), background var(--ff-ease-micro)",
                   minHeight: "52px",
                 }}
               >
-                {/* Checkmark circle */}
+                {/* Completion toggle — soft, reversible; no strikethrough. */}
                 <button
                   onClick={(e) => toggleComplete(i, e)}
-                  aria-label={slot.completed ? "Mark as not done" : "Mark complete"}
+                  aria-label={completed ? "Mark as not done" : "Mark complete"}
                   style={{
                     flexShrink: 0,
                     width: "20px",
                     height: "20px",
                     borderRadius: "50%",
-                    border: `1.5px solid ${slot.completed ? "var(--ff-ocean-400)" : "var(--ff-stone-200)"}`,
-                    background: slot.completed ? "var(--ff-ocean-400)" : "transparent",
+                    border: `1.5px solid ${completed ? "var(--ff-mist-600)" : "var(--ff-stone-200)"}`,
+                    background: completed ? "var(--ff-mist-600)" : "transparent",
                     cursor: "pointer",
                     display: "flex",
                     alignItems: "center",
@@ -328,7 +449,7 @@ export default function TodayPage() {
                     minWidth: "20px",
                   }}
                 >
-                  {slot.completed && (
+                  {completed && (
                     <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
                       <path
                         d="M1 4L3.5 6.5L9 1"
@@ -341,64 +462,83 @@ export default function TodayPage() {
                   )}
                 </button>
 
-                <input
-                  ref={(el) => { inputRefs.current[i] = el; }}
-                  type="text"
-                  value={slot.name}
-                  onChange={(e) => updateSlotName(i, e.target.value)}
-                  onFocus={() => {
-                    if (!slot.completed) setSelectedIndex(i);
-                  }}
-                  readOnly={slot.completed}
-                  placeholder={i === 0 ? "What's the most important thing today?" : ""}
-                  className={i === 0 ? "ff-primary-task" : undefined}
-                  style={{
-                    flex: 1,
-                    border: "none",
-                    outline: "none",
-                    background: "transparent",
-                    fontFamily: "var(--ff-font-body)",
-                    fontSize: "14px",
-                    color: slot.completed ? "var(--ff-ink-muted)" : "var(--ff-ink)",
-                    textDecoration: slot.completed ? "line-through" : "none",
-                    minWidth: 0,
-                    caretColor: "var(--ff-ocean-400)",
-                    transition: "color var(--ff-ease-micro)",
-                  }}
-                />
+                {/* Continued-task glyph — ambient marker on a carried task. */}
+                {isContinued && !completed && <SprigGlyph />}
 
-                {/* Session count + dots */}
-                <div style={{ display: "flex", alignItems: "center", gap: "6px", flexShrink: 0 }}>
-                  {slot.sessionCount > 0 && (
-                    <span
-                      style={{
-                        fontFamily: "var(--ff-font-body)",
-                        fontSize: "10px",
-                        color: "var(--ff-ink-muted)",
-                        letterSpacing: "0.02em",
-                      }}
-                    >
-                      {slot.sessionCount}×
-                    </span>
-                  )}
-                  <div style={{ display: "flex", gap: "4px" }}>
-                    {Array.from({ length: Math.min(slot.sessionCount, MAX_DOTS) || MAX_DOTS }).map((_, d) => (
-                      <div
-                        key={d}
+                {showGhost ? (
+                  <span
+                    style={{
+                      flex: 1,
+                      fontFamily: "var(--ff-font-body)",
+                      fontSize: "13px",
+                      fontStyle: "italic",
+                      color: "var(--ff-ink-muted)",
+                      minWidth: 0,
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    Yesterday you were working on {ghost!.name} — want to continue?
+                  </span>
+                ) : (
+                  <input
+                    ref={(el) => { inputRefs.current[i] = el; }}
+                    type="text"
+                    value={slot.name}
+                    onChange={(e) => updateSlotName(i, e.target.value)}
+                    onFocus={() => setSelectedIndex(i)}
+                    placeholder={i === 0 ? "What's the most important thing today?" : ""}
+                    className={i === 0 ? "ff-primary-task" : undefined}
+                    style={{
+                      flex: 1,
+                      border: "none",
+                      outline: "none",
+                      background: "transparent",
+                      fontFamily: "var(--ff-font-body)",
+                      fontSize: "14px",
+                      color: completed ? "var(--ff-ink-soft)" : "var(--ff-ink)",
+                      minWidth: 0,
+                      caretColor: "var(--ff-ocean-400)",
+                      transition: "color var(--ff-ease-micro)",
+                    }}
+                  />
+                )}
+
+                {/* Session count + dots (hidden on a ghost offer row) */}
+                {!showGhost && (
+                  <div style={{ display: "flex", alignItems: "center", gap: "6px", flexShrink: 0 }}>
+                    {count > 0 && (
+                      <span
                         style={{
-                          width: "7px",
-                          height: "7px",
-                          borderRadius: "50%",
-                          background:
-                            d < slot.sessionCount
-                              ? "var(--ff-ocean-400)"
-                              : "var(--ff-ocean-100)",
-                          transition: "background var(--ff-ease-micro)",
+                          fontFamily: "var(--ff-font-body)",
+                          fontSize: "10px",
+                          color: "var(--ff-ink-muted)",
+                          letterSpacing: "0.02em",
                         }}
-                      />
-                    ))}
+                      >
+                        {count}×
+                      </span>
+                    )}
+                    <div style={{ display: "flex", gap: "4px" }}>
+                      {Array.from({ length: Math.min(count, MAX_DOTS) || MAX_DOTS }).map((_, d) => (
+                        <div
+                          key={d}
+                          style={{
+                            width: "7px",
+                            height: "7px",
+                            borderRadius: "50%",
+                            background:
+                              d < count
+                                ? "var(--ff-ocean-400)"
+                                : "var(--ff-ocean-100)",
+                            transition: "background var(--ff-ease-micro)",
+                          }}
+                        />
+                      ))}
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
 
               {/* Progressive disclosure: "What would make finishing this feel good?" */}
@@ -479,6 +619,25 @@ export default function TodayPage() {
         />
       </div>
 
+      {/* All-tasks-complete message — a single rotating line where a nudge
+          would sit. Completed cards stay visible above; nothing collapses. */}
+      {allTasksComplete && (
+        <p
+          style={{
+            fontFamily: "var(--ff-font-display)",
+            fontSize: "16px",
+            fontWeight: 300,
+            lineHeight: 1.4,
+            letterSpacing: "-0.01em",
+            color: "var(--ff-ink-soft)",
+            textAlign: "center",
+            margin: "0 0 var(--ff-space-4) 0",
+          }}
+        >
+          {allCompleteMessage}
+        </p>
+      )}
+
       {/* Duration selector */}
       <div
         style={{
@@ -538,7 +697,7 @@ export default function TodayPage() {
           minHeight: "48px",
         }}
       >
-        Start Focusing
+        {allTasksComplete ? "Free Focus" : "Start Focusing"}
       </button>
 
       {/* Footer row: close the day + rhythm link + settings + garden icon */}
@@ -769,6 +928,35 @@ function GearIcon() {
     >
       <circle cx="10" cy="10" r="2.75" />
       <path d="M10 2.5v2M10 15.5v2M17.5 10h-2M4.5 10h-2M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4M15.3 15.3l-1.4-1.4M6.1 6.1L4.7 4.7" />
+    </svg>
+  );
+}
+
+// Continued-task glyph — a small open sprig/leaf outline reusing the Focus
+// Garden's organic-curve language. Deliberately binary and subtle; never reads
+// as urgent or overdue.
+function SprigGlyph() {
+  return (
+    <svg
+      width="10"
+      height="10"
+      viewBox="0 0 12 12"
+      fill="none"
+      aria-hidden="true"
+      style={{ flexShrink: 0, color: "var(--ff-ocean-200)" }}
+    >
+      <path
+        d="M6 11 L6 5"
+        stroke="currentColor"
+        strokeWidth="1"
+        strokeLinecap="round"
+      />
+      <path
+        d="M6 6 C3.5 5.5 2.5 3.5 3 1.5 C5 1.5 6.2 3 6 5.5"
+        stroke="currentColor"
+        strokeWidth="1"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }

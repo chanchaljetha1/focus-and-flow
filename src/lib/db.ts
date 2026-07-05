@@ -109,6 +109,20 @@ export async function updateSession(session: Session): Promise<void> {
   await db.put("sessions", session);
 }
 
+// Session dots are computed from the Session records themselves (one source of
+// truth) rather than a stored per-task counter. This lets a task continued from
+// a previous day surface its prior sessions immediately: its dots reflect all
+// Session records sharing that task id, across every day.
+export async function getSessionCountsByTaskId(): Promise<Record<string, number>> {
+  const sessions = await getAllSessions();
+  const counts: Record<string, number> = {};
+  for (const s of sessions) {
+    if (!s.completed) continue;
+    counts[s.taskId] = (counts[s.taskId] ?? 0) + 1;
+  }
+  return counts;
+}
+
 // --- Day CRUD ---
 
 function todayKey(): string {
