@@ -768,42 +768,10 @@ function FocusBrew({
 
   const brewing = !isComplete && !isPaused;
   const steamOn = fill > 0.15 || isComplete; // steam once there's coffee to steam
-  const reveal = fill >= 0.8; // the quiet "almost there" reward layer
-
   const clipId = `ff-cup-clip-${kind}`;
   const blurId = `ff-cup-blur-${kind}`;
 
   const interior = `M ${CX - g.rimHalf + 2} ${g.rimY} L ${CX - g.baseHalf + 2} ${g.baseY} Q ${CX} ${g.baseY + 4} ${CX + g.baseHalf - 2} ${g.baseY} L ${CX + g.rimHalf - 2} ${g.rimY} Z`;
-
-  // Cold-coffee marbling streaks + ice cubes, seeded so they never repeat.
-  const details = useMemo(() => {
-    const rnd = mulberry32(seed);
-    const streaks: { d: string; color: string }[] = [];
-    const ice: { x: number; y: number; s: number; rot: number; dur: number; delay: number }[] = [];
-    if (kind === "cold-coffee") {
-      for (let i = 0; i < 3; i++) {
-        const y = g.rimY + span * (0.3 + rnd() * 0.55);
-        const ctrlX = CX + (-14 + rnd() * 28);
-        const ctrlY = y + (-10 + rnd() * 20);
-        const endY = y + (-8 + rnd() * 16);
-        streaks.push({
-          d: `M ${CX - g.baseHalf} ${y} Q ${ctrlX} ${ctrlY} ${CX + g.baseHalf} ${endY}`,
-          color: i % 2 === 0 ? "#E8D4B0" : "#C9A876",
-        });
-      }
-      for (let i = 0; i < 3; i++) {
-        ice.push({
-          x: CX - 16 + rnd() * 32,
-          y: g.rimY + 10 + rnd() * 18,
-          s: 11 + rnd() * 5,
-          rot: -18 + rnd() * 36,
-          dur: 4.5 + rnd() * 2.5,
-          delay: rnd() * 2,
-        });
-      }
-    }
-    return { streaks, ice };
-  }, [kind, seed, g.rimY, g.baseHalf, span]);
 
   const riseTransition = isComplete
     ? "transform var(--ff-ease-complete)"
@@ -835,46 +803,26 @@ function FocusBrew({
         </filter>
       </defs>
 
-      {kind !== "cold-coffee" && <BrewMachine variant={kind} />}
+      <BrewMachine variant={kind} />
 
       {/* Saucer under the hot cups */}
-      {kind !== "cold-coffee" && (
-        <ellipse
-          cx={CX}
-          cy={g.baseY + 9}
-          rx={g.baseHalf + 20}
-          ry={4.5}
-          fill="var(--ff-surface)"
-          stroke="var(--ff-ocean-600)"
-          strokeWidth={g.strokeW}
-        />
-      )}
+      <ellipse
+        cx={CX}
+        cy={g.baseY + 9}
+        rx={g.baseHalf + 20}
+        ry={4.5}
+        fill="var(--ff-surface)"
+        stroke="var(--ff-ocean-600)"
+        strokeWidth={g.strokeW}
+      />
 
-      {/* Iced: soft ground shadow + the straw's submerged half (behind liquid) */}
-      {kind === "cold-coffee" && (
-        <>
-          <ellipse cx={CX} cy={g.baseY + 7} rx={g.baseHalf + 7} ry={3} fill="var(--ff-ocean-100)" opacity={0.5} />
-          <line
-            x1={CX + 14}
-            y1={g.rimY + 2}
-            x2={CX + 5}
-            y2={g.baseY - 10}
-            stroke="var(--ff-ocean-400)"
-            strokeWidth={5}
-            strokeLinecap="round"
-            opacity={0.45}
-          />
-        </>
-      )}
-
-      {/* Steam — hot drinks only, once there's coffee to steam */}
-      {kind !== "cold-coffee" && (
-        <g
-          style={{
-            opacity: steamOn ? (kind === "cappuccino" ? 0.45 : 0.32) : 0,
-            transition: revealTransition,
-          }}
-        >
+      {/* Steam — once there's coffee to steam */}
+      <g
+        style={{
+          opacity: steamOn ? (kind === "cappuccino" ? 0.45 : 0.32) : 0,
+          transition: revealTransition,
+        }}
+      >
           {(kind === "cappuccino" ? [-16, 16] : [-11, 11]).map((dx, i) => (
             <path
               key={i}
@@ -890,10 +838,9 @@ function FocusBrew({
               }}
             />
           ))}
-        </g>
-      )}
+      </g>
 
-      {/* Liquid + suspended detail — one group that rises as the session fills */}
+      {/* Liquid — one group that rises as the session fills */}
       <g clipPath={`url(#${clipId})`}>
         <g style={{ transform: `translateY(${dy}px)`, transition: riseTransition }}>
           {/* Body */}
@@ -948,59 +895,6 @@ function FocusBrew({
             </>
           )}
 
-          {/* Cold coffee: milky top layer, drifting marbling, bobbing ice */}
-          {kind === "cold-coffee" && (
-            <>
-              <rect
-                x={CX - g.rimHalf - 6}
-                y={g.rimY - 2}
-                width={(g.rimHalf + 6) * 2}
-                height={26}
-                fill="#E8D4B0"
-                opacity={0.32}
-                filter={`url(#${blurId})`}
-              />
-              {details.streaks.map((s, i) => (
-                <path
-                  key={`streak-${i}`}
-                  d={s.d}
-                  fill="none"
-                  stroke={s.color}
-                  strokeWidth="5"
-                  strokeLinecap="round"
-                  opacity={0.5}
-                  filter={`url(#${blurId})`}
-                  style={{
-                    animation: `ff-milk-drift ${9 + i * 2}s ease-in-out infinite`,
-                    animationPlayState: isPaused ? "paused" : "running",
-                    transformBox: "fill-box",
-                    transformOrigin: "center",
-                  }}
-                />
-              ))}
-              {details.ice.map((c, i) => (
-                <g key={`ice-${i}`} transform={`rotate(${c.rot} ${c.x} ${c.y})`}>
-                  <rect
-                    x={c.x - c.s / 2}
-                    y={c.y - c.s / 2}
-                    width={c.s}
-                    height={c.s}
-                    rx={3}
-                    fill="var(--ff-ocean-50)"
-                    opacity={0.6}
-                    stroke="var(--ff-ocean-100)"
-                    strokeWidth={1.5}
-                    style={{
-                      animation: `ff-ice-bob ${c.dur}s ease-in-out ${c.delay}s infinite`,
-                      animationPlayState: isPaused ? "paused" : "running",
-                      transformBox: "fill-box",
-                      transformOrigin: "center",
-                    }}
-                  />
-                </g>
-              ))}
-            </>
-          )}
         </g>
       </g>
 
@@ -1077,29 +971,6 @@ function FocusBrew({
         </g>
       )}
 
-      {/* Iced: condensation on the outer wall at 80% fill */}
-      {kind === "cold-coffee" && (
-        <g style={{ opacity: reveal ? 0.45 : 0, transition: revealTransition }}>
-          {[
-            { cx: CX + g.baseHalf * 0.7, cy: g.rimY + span * 0.4, r: 2.6 },
-            { cx: CX + g.baseHalf * 0.55, cy: g.rimY + span * 0.62, r: 2 },
-            { cx: CX - g.baseHalf * 0.6, cy: g.rimY + span * 0.55, r: 2.3 },
-          ].map((d, i) => (
-            <circle key={i} cx={d.cx} cy={d.cy} r={d.r} fill="var(--ff-ocean-200)" />
-          ))}
-          <circle
-            cx={CX - g.baseHalf * 0.45}
-            cy={g.rimY + span * 0.3}
-            r={2}
-            fill="var(--ff-ocean-200)"
-            style={{
-              animation: "ff-cond-slide 7s ease-in 1s infinite",
-              animationPlayState: isPaused ? "paused" : "running",
-            }}
-          />
-        </g>
-      )}
-
       {/* Cup / glass outline, drawn over the liquid */}
       <path
         d={`M ${CX - g.rimHalf} ${g.rimY} L ${CX - g.baseHalf} ${g.baseY} Q ${CX} ${g.baseY + 6} ${CX + g.baseHalf} ${g.baseY} L ${CX + g.rimHalf} ${g.rimY}`}
@@ -1112,7 +983,7 @@ function FocusBrew({
         cx={CX}
         cy={g.rimY}
         rx={g.rimHalf}
-        ry={kind === "cold-coffee" ? 6 : 5}
+        ry={5}
         fill="none"
         stroke="var(--ff-ocean-600)"
         strokeWidth={g.strokeW}
@@ -1138,18 +1009,6 @@ function FocusBrew({
         />
       )}
 
-      {/* Straw above the rim (iced) */}
-      {kind === "cold-coffee" && (
-        <line
-          x1={CX + 20}
-          y1={14}
-          x2={CX + 14}
-          y2={g.rimY + 2}
-          stroke="var(--ff-ocean-400)"
-          strokeWidth={5}
-          strokeLinecap="round"
-        />
-      )}
     </svg>
   );
 }
