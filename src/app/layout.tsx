@@ -52,6 +52,10 @@ export default function RootLayout({
     <html
       lang="en"
       className={`${fraunces.variable} ${dmSans.variable} h-full antialiased`}
+      // The inline theme script below sets data-theme before hydration, so the
+      // client <html> legitimately differs from the SSR output. This suppresses
+      // the attribute-mismatch warning on this one element only.
+      suppressHydrationWarning
     >
       <head>
         <script

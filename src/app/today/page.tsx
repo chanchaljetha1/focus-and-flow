@@ -890,6 +890,26 @@ export default function TodayPage() {
           >
             <GardenIcon />
           </button>
+
+          {/* The Café Corner (Screen 6, replacing the garden — kept alongside
+              during the incremental build, Addendum §0). */}
+          <button
+            onClick={() => router.push("/cafe")}
+            aria-label="The Corner"
+            style={{
+              background: "none",
+              border: "none",
+              cursor: "pointer",
+              padding: "8px",
+              minHeight: "44px",
+              minWidth: "44px",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <CafeIcon />
+          </button>
         </div>
       </div>
     </main>
@@ -978,6 +998,28 @@ function GardenIcon() {
       <path d="M10 13 C8 11 5 11 5 8 C5 8 8 7 10 10" />
       <path d="M10 11 C12 9 15 9 15 6 C15 6 12 5 10 8" />
       <line x1="6" y1="16" x2="14" y2="16" />
+    </svg>
+  );
+}
+
+// A small coffee cup — the entrance to The Corner.
+function CafeIcon() {
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      style={{ color: "var(--ff-ink-muted)" }}
+    >
+      <path d="M4 8 H14 V12 A3 3 0 0 1 11 15 H7 A3 3 0 0 1 4 12 Z" />
+      <path d="M14 9 H16 A2 2 0 0 1 16 13 H14" />
+      <line x1="7" y1="3.5" x2="7" y2="5.5" />
+      <line x1="10.5" y1="3.5" x2="10.5" y2="5.5" />
     </svg>
   );
 }

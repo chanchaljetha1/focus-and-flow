@@ -43,6 +43,44 @@
   --ff-bloom-lavender-400: #B6A4D1;
   --ff-bloom-lavender-600: #8B76AD;
 
+  /* Café Corner — Roast + Wood ramps (Addendum §7.2, extends the palette) */
+  --ff-roast-cream:      #F1E8DA;
+  --ff-roast-caramel:    #C89B6A;
+  --ff-roast-terracotta: #B7715A;   /* muted, never brick-bright */
+  --ff-roast-espresso:   #5C4033;
+  --ff-roast-espresso-deep: #3A281F;   /* espresso linework */
+
+  --ff-wood-pale:   #E8DCC8;   /* birch shelf faces */
+  --ff-wood-oak:    #C9B08C;   /* counter top */
+  --ff-wood-walnut: #8A6F55;   /* cabinet body, rail */
+
+  /* Café scene background (warmer than the app spine; evening swap is §7.4) */
+  --ff-cafe-bg:     #EFE6D6;
+
+  /* Café Corner scene tokens (mockup port — cabinet green, deepened woods,
+     lighting). Evening values live in the dark-mode blocks below (§7.4:
+     same scene, same items; only lighting overlays + background tokens swap). */
+  --ff-wood-deep:          #6B543F;   /* drawer interior, stool legs */
+  --ff-cafe-wall:          #EFE4D1;
+  --ff-cafe-wall-shade:    #E4D4BC;
+  --ff-cafe-cabinet:       #3C4C40;   /* the reference images' green */
+  --ff-cafe-cabinet-dark:  #2F3D33;
+  --ff-cafe-cabinet-panel: #44564A;
+  --ff-cafe-brass:         #C9A45C;   /* knobs, scale, spoons */
+  --ff-cafe-floor:         #B08D63;
+  --ff-cafe-floor-dark:    #9A7750;
+  --ff-cafe-window-sky:    #E7F0E7;
+  --ff-cafe-window-frame:  #F4EFE4;
+  --ff-cafe-steel:         #C9CCC9;   /* machine bodies */
+  --ff-cafe-steel-dark:    #9AA09C;
+  --ff-cafe-line:          rgba(74, 62, 49, 0.55);   /* scene linework */
+  --ff-cafe-line-soft:     rgba(74, 62, 49, 0.35);
+  /* Lighting overlays: daylight wash vs lamp glow vs evening dim */
+  --ff-cafe-glow:          #F1E0C0;   /* lamp wash colour */
+  --ff-cafe-glow-day:      0.28;
+  --ff-cafe-glow-lamp:     0;
+  --ff-cafe-dim:           0;
+
   /* Light mode color tokens (default) */
   --ff-bg:        #F4F8F7;
   --ff-surface:   #FFFFFF;
@@ -99,6 +137,37 @@
     --ff-stone-100: #1A2E2B;
     --ff-stone-200: #263D3A;
     --ff-stone-400: #4A6360;
+
+    /* Café Corner — the evening café (§7.4): window dims to deep blue-green,
+       lamp glow becomes the primary light, roast tones deepen. */
+    --ff-roast-cream:        #D9CBB4;
+    --ff-roast-caramel:      #A87E4F;
+    --ff-roast-terracotta:   #95573F;
+    --ff-roast-espresso:     #4A3228;
+    --ff-roast-espresso-deep:#2E2019;
+    --ff-wood-pale:          #8F8065;
+    --ff-wood-oak:           #8A6F4C;
+    --ff-wood-walnut:        #5C4936;
+    --ff-wood-deep:          #463628;
+    --ff-cafe-bg:            #1B1611;
+    --ff-cafe-wall:          #332A1F;
+    --ff-cafe-wall-shade:    #2B2318;
+    --ff-cafe-cabinet:       #232E26;
+    --ff-cafe-cabinet-dark:  #1B241E;
+    --ff-cafe-cabinet-panel: #2A372E;
+    --ff-cafe-brass:         #B08F4C;
+    --ff-cafe-floor:         #6F5638;
+    --ff-cafe-floor-dark:    #5C4529;
+    --ff-cafe-window-sky:    #14332F;
+    --ff-cafe-window-frame:  #B8AC94;
+    --ff-cafe-steel:         #9A9C97;
+    --ff-cafe-steel-dark:    #6E736F;
+    --ff-cafe-line:          rgba(30, 22, 14, 0.6);
+    --ff-cafe-line-soft:     rgba(30, 22, 14, 0.4);
+    --ff-cafe-glow:          #FFC98A;
+    --ff-cafe-glow-day:      0;
+    --ff-cafe-glow-lamp:     0.75;
+    --ff-cafe-dim:           0.2;
   }
 }
 
@@ -117,6 +186,36 @@
   --ff-stone-100: #1A2E2B;
   --ff-stone-200: #263D3A;
   --ff-stone-400: #4A6360;
+
+  /* Café Corner — evening café (kept in sync with the media-query block) */
+  --ff-roast-cream:        #D9CBB4;
+  --ff-roast-caramel:      #A87E4F;
+  --ff-roast-terracotta:   #95573F;
+  --ff-roast-espresso:     #4A3228;
+  --ff-roast-espresso-deep:#2E2019;
+  --ff-wood-pale:          #8F8065;
+  --ff-wood-oak:           #8A6F4C;
+  --ff-wood-walnut:        #5C4936;
+  --ff-wood-deep:          #463628;
+  --ff-cafe-bg:            #1B1611;
+  --ff-cafe-wall:          #332A1F;
+  --ff-cafe-wall-shade:    #2B2318;
+  --ff-cafe-cabinet:       #232E26;
+  --ff-cafe-cabinet-dark:  #1B241E;
+  --ff-cafe-cabinet-panel: #2A372E;
+  --ff-cafe-brass:         #B08F4C;
+  --ff-cafe-floor:         #6F5638;
+  --ff-cafe-floor-dark:    #5C4529;
+  --ff-cafe-window-sky:    #14332F;
+  --ff-cafe-window-frame:  #B8AC94;
+  --ff-cafe-steel:         #9A9C97;
+  --ff-cafe-steel-dark:    #6E736F;
+  --ff-cafe-line:          rgba(30, 22, 14, 0.6);
+  --ff-cafe-line-soft:     rgba(30, 22, 14, 0.4);
+  --ff-cafe-glow:          #FFC98A;
+  --ff-cafe-glow-day:      0;
+  --ff-cafe-glow-lamp:     0.75;
+  --ff-cafe-dim:           0.2;
 }
 
 /* Light mode — manual override (wins over media query) */
@@ -134,6 +233,36 @@
   --ff-stone-100: #EAECE8;
   --ff-stone-200: #D2D7CE;
   --ff-stone-400: #9BA59A;
+
+  /* Café Corner — restore the morning café when light is forced */
+  --ff-roast-cream:        #F1E8DA;
+  --ff-roast-caramel:      #C89B6A;
+  --ff-roast-terracotta:   #B7715A;
+  --ff-roast-espresso:     #5C4033;
+  --ff-roast-espresso-deep:#3A281F;
+  --ff-wood-pale:          #E8DCC8;
+  --ff-wood-oak:           #C9B08C;
+  --ff-wood-walnut:        #8A6F55;
+  --ff-wood-deep:          #6B543F;
+  --ff-cafe-bg:            #EFE6D6;
+  --ff-cafe-wall:          #EFE4D1;
+  --ff-cafe-wall-shade:    #E4D4BC;
+  --ff-cafe-cabinet:       #3C4C40;
+  --ff-cafe-cabinet-dark:  #2F3D33;
+  --ff-cafe-cabinet-panel: #44564A;
+  --ff-cafe-brass:         #C9A45C;
+  --ff-cafe-floor:         #B08D63;
+  --ff-cafe-floor-dark:    #9A7750;
+  --ff-cafe-window-sky:    #E7F0E7;
+  --ff-cafe-window-frame:  #F4EFE4;
+  --ff-cafe-steel:         #C9CCC9;
+  --ff-cafe-steel-dark:    #9AA09C;
+  --ff-cafe-line:          rgba(74, 62, 49, 0.55);
+  --ff-cafe-line-soft:     rgba(74, 62, 49, 0.35);
+  --ff-cafe-glow:          #F1E0C0;
+  --ff-cafe-glow-day:      0.28;
+  --ff-cafe-glow-lamp:     0;
+  --ff-cafe-dim:           0;
 }
 
 *,
@@ -177,3 +306,4 @@ body {
   0%, 100% { transform: translateX(-2px); }
   50%       { transform: translateX(2px); }
 }
+/* end */

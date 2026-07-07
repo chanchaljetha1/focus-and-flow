@@ -163,6 +163,17 @@ function getWeekMonday(date: Date): string {
   return d.toISOString().split("T")[0];
 }
 
+// Days on which all three tasks were touched (Addendum §4.4) — drives the
+// bloom vase's stem count in the Café Corner. Same rule as the garden's
+// all-three-day map below.
+export async function getBloomDayCount(): Promise<number> {
+  const db = await getDB();
+  const allDays = await db.getAll("days");
+  return allDays.filter(
+    (d) => d.tasks.length === 3 && d.tasks.every((t) => t.sessionCount >= 1)
+  ).length;
+}
+
 export async function getGardenState(): Promise<GardenState> {
   const [sessions, db] = await Promise.all([getAllSessions(), getDB()]);
 

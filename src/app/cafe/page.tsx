@@ -1,0 +1,533 @@
+"use client";
+
+// src/app/cafe/page.tsx
+//
+// The Café Corner — scene shell (Addendum build step 1, §3/§7) + anchor
+// equipment (build step 6, §4.3).
+//
+// A full-bleed, edge-to-edge scene (not a card inside app chrome). The corner
+// is a fixed composition that DEEPENS over time; this file renders the furniture,
+// the window + lamp lighting washes, the zone groups, the derived placed items
+// via <use>, and the real anchor equipment in its reserved counter positions.
+// Vertical pan (drag) peeks the floor / upper shelves with rubber-band limits;
+// a floating back affordance fades after stillness.
+//
+// Remaining steps: the staggered Since-You-Were-Here reveal (§5.2) is build
+// step 4; the Arrival Card (§5.1), provenance labels, bloom vase, person figure
+// and ambient animation are steps 5–7. Hooks for those (lastCafeVisit,
+// personEligible) are already derived by the engine.
+
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { getAllSessions, getBloomDayCount } from "@/lib/db";
+import {
+  buildCafeState,
+  CafeState,
+  PlacedItem,
+  PlacedAnchor,
+  FILL_ORDER,
+  CAFE_COLORWAYS,
+  ANCHORS,
+  ANCHOR_SLOTS,
+  POOLS,
+  ItemDef,
+  CafeZone,
+} from "@/lib/cafe";
+import { CafeItemDefs, CafeItem } from "@/lib/cafe-items";
+import { AnchorEquipment } from "@/lib/cafe-anchors";
+import {
+  WallLamp,
+  Stool,
+  PersonFigure,
+  BloomVase,
+  isPersonPresentToday,
+} from "@/lib/cafe-presence";
+
+const SCENE_W = 400;
+const SCENE_H = 760;
+
+// ── Zone scale hierarchy ──────────────────────────────────────────────────────
+// Items render at per-zone scale so density reads as depth, not clutter:
+// drawer supplies are miniature, shelf items slightly small, floor pieces full
+// size. The counter's back row (slot indices 0–7) shrinks a step further and
+// paints behind the anchor equipment.
+const ZONE_SCALE: Record<CafeZone, number> = {
+  shelfA: 0.8,
+  shelfB: 0.8,
+  mugRail: 0.95,
+  counter: 0.9,
+  drawer: 0.55,
+  wall: 0.85,
+  floor: 1,
+};
+
+const isCounterBack = (p: PlacedItem) => p.zone === "counter" && p.slotIndex < 8;
+const itemScale = (p: PlacedItem) => (isCounterBack(p) ? 0.78 : ZONE_SCALE[p.zone]);
+
+// useSearchParams() must resolve inside a Suspense boundary (Next App Router),
+// mirroring the session screen's pattern.
+export default function CafePage() {
+  return (
+    <Suspense>
+      <CafeCorner />
+    </Suspense>
+  );
+}
+
+function CafeCorner() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const [state, setState] = useState<CafeState | null>(null);
+
+  // Dev-only composition toggle: render every slot filled (§11 step 1). Enabled
+  // in development, or with ?fill=1 in any build.
+  const devEnabled =
+    process.env.NODE_ENV !== "production" || searchParams.get("fill") === "1";
+  const [devFill, setDevFill] = useState(searchParams.get("fill") === "1");
+
+  useEffect(() => {
+    Promise.all([getAllSessions(), getBloomDayCount()]).then(
+      ([sessions, bloomDays]) => setState(buildCafeState(sessions, { bloomDays }))
+    );
+  }, []);
+
+  // Person presence (§6): decided from today's date. Lazy-initialised state —
+  // the value is never rendered as text and the figure is additionally gated
+  // on IndexedDB-derived state (client-only), so SSR can never disagree.
+  const [todayKey] = useState(() => new Date().toISOString().slice(0, 10));
+
+  // ── Floating back affordance: fade after 3s of stillness, return on activity.
+  const [backVisible, setBackVisible] = useState(true);
+  const backTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const wakeBack = useCallback(() => {
+    setBackVisible(true);
+    if (backTimer.current) clearTimeout(backTimer.current);
+    backTimer.current = setTimeout(() => setBackVisible(false), 3000);
+  }, []);
+  useEffect(() => {
+    wakeBack();
+    return () => {
+      if (backTimer.current) clearTimeout(backTimer.current);
+    };
+  }, [wakeBack]);
+
+  // ── Vertical pan with rubber-band limits. panY is applied to the scene group.
+  const [panY, setPanY] = useState(0);
+  const drag = useRef<{ startY: number; startPan: number; active: boolean }>({
+    startY: 0,
+    startPan: 0,
+    active: false,
+  });
+  // Bounded peek range for the vertical pan. The scene is shown contained (whole
+  // corner visible, "needs no panning to feel complete", §3); this small range
+  // lets the drag gesture exist and rubber-band. The real overscan is set once
+  // the scene's viewBox height is tuned against real phones (build step 1's
+  // on-device composition pass) so panning peeks true floor / upper-shelf detail.
+  const PAN_RANGE = 36;
+
+  const rubber = (raw: number) => {
+    // Past the range, movement is damped so the edge feels elastic (§3).
+    if (raw > PAN_RANGE) return PAN_RANGE + (raw - PAN_RANGE) * 0.3;
+    if (raw < -PAN_RANGE) return -PAN_RANGE + (raw + PAN_RANGE) * 0.3;
+    return raw;
+  };
+
+  const onPointerDown = (e: ReactPointerEvent) => {
+    drag.current = { startY: e.clientY, startPan: panY, active: true };
+    (e.target as Element).setPointerCapture?.(e.pointerId);
+    wakeBack();
+  };
+  const onPointerMove = (e: ReactPointerEvent) => {
+    if (!drag.current.active) return;
+    const dy = e.clientY - drag.current.startY;
+    setPanY(rubber(drag.current.startPan + dy));
+  };
+  const onPointerUp = () => {
+    drag.current.active = false;
+    // Spring back inside the range.
+    setPanY((p) => Math.max(-PAN_RANGE, Math.min(PAN_RANGE, p)));
+  };
+
+  const items = useMemo<PlacedItem[]>(() => {
+    if (devFill) return devFillItems();
+    return state?.placedItems ?? [];
+  }, [state, devFill]);
+
+  const placedItems = useMemo(
+    () => items.filter((p) => p.slotIndex >= 0),
+    [items]
+  );
+
+  // In dev fill, every anchor is present so the full composition can be tuned.
+  const anchors = useMemo<PlacedAnchor[]>(() => {
+    if (devFill) return devFillAnchors();
+    return state?.anchorsPresent ?? [];
+  }, [state, devFill]);
+
+  const railInstalled = devFill || anchors.some((a) => a.id === "mug-rail");
+
+  // Presence details (§4.4/§6). Dev fill previews everything at full depth.
+  const bloomDays = devFill ? 12 : state?.bloomDays ?? 0;
+  const stoolVisible = devFill || (state?.stoolPlaced ?? false);
+  const personVisible =
+    devFill ||
+    ((state?.personEligible ?? false) &&
+      todayKey != null &&
+      isPersonPresentToday(todayKey));
+
+  return (
+    <main
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
+      style={{
+        position: "fixed",
+        inset: 0,
+        overflow: "hidden",
+        background: "var(--ff-cafe-bg)",
+        touchAction: "none",
+        cursor: drag.current.active ? "grabbing" : "grab",
+      }}
+    >
+      {/* The whole corner is shown contained (no side-cropping); the letterbox
+          margins take the scene's own wall/floor tone so they read as more room,
+          and centre it as a tall column on desktop (§3). panY nudges it for the
+          peek gesture. */}
+      <div
+        style={{
+          position: "absolute",
+          inset: 0,
+          transform: `translateY(${panY}px)`,
+          transition: drag.current.active ? "none" : "transform 320ms cubic-bezier(0.22,1,0.36,1)",
+          willChange: "transform",
+        }}
+      >
+        <svg
+          viewBox={`0 0 ${SCENE_W} ${SCENE_H}`}
+          width="100%"
+          height="100%"
+          preserveAspectRatio="xMidYMid meet"
+          xmlns="http://www.w3.org/2000/svg"
+          style={{ display: "block" }}
+        >
+          <defs>
+            <CafeItemDefs />
+            {/* Morning daylight from the window (§7.3) — warm, like the
+                reference. Colours are tokens so the gradients resolve against
+                the current theme. */}
+            <radialGradient id="cafe-daylight" cx="0.82" cy="0.13" r="0.55">
+              <stop offset="0%" stopColor="var(--ff-roast-cream)" stopOpacity="0.9" />
+              <stop offset="100%" stopColor="var(--ff-roast-cream)" stopOpacity="0" />
+            </radialGradient>
+            {/* Warm wash from the lamp over the counter's right side (§7.3/
+                §7.4) — a point of light, not a fog. In the evening café this
+                becomes the primary light. */}
+            <radialGradient id="cafe-lamp" cx="0.74" cy="0.46" r="0.5">
+              <stop offset="0%" stopColor="var(--ff-cafe-glow)" stopOpacity="0.8" />
+              <stop offset="40%" stopColor="var(--ff-cafe-glow)" stopOpacity="0.3" />
+              <stop offset="100%" stopColor="var(--ff-cafe-glow)" stopOpacity="0" />
+            </radialGradient>
+          </defs>
+
+          <Furniture railInstalled={railInstalled} />
+
+          {/* Counter BACK row paints first (behind the equipment), then the
+              anchor equipment, then everything else back-to-front by y — so
+              the counter reads as three shallow depths, not stacked rows. */}
+          <g>
+            {placedItems.filter(isCounterBack).map((p) => (
+              <CafeItem
+                key={p.sessionId + p.itemId}
+                symbolId={p.symbolId}
+                x={p.x}
+                y={p.y}
+                colorway={p.colorway}
+                scale={itemScale(p)}
+              />
+            ))}
+          </g>
+
+          {/* Anchor equipment in reserved counter positions (§4.3), plus the
+              bloom vase in its own reserved spot at the counter's left (§4.4). */}
+          <g>
+            {anchors
+              .filter((a) => a.onCounter && a.x != null && a.y != null)
+              .map((a) => (
+                <AnchorEquipment key={a.id} anchor={a} />
+              ))}
+            <BloomVase bloomDays={bloomDays} />
+          </g>
+
+          {/* Remaining placed items, back-to-front by y. */}
+          <g>
+            {placedItems
+              .filter((p) => !isCounterBack(p))
+              .sort((a, b) => a.y - b.y)
+              .map((p) => (
+                <CafeItem
+                  key={p.sessionId + p.itemId}
+                  symbolId={p.symbolId}
+                  x={p.x}
+                  y={p.y}
+                  colorway={p.colorway}
+                  scale={itemScale(p)}
+                />
+              ))}
+          </g>
+
+          {/* The stool and, some days, the person (§6) — front of scene,
+              painted over the floor items. The figure appears only when the
+              debut guard is met AND today's date-hash says present. */}
+          {stoolVisible && <Stool />}
+          {stoolVisible && personVisible && <PersonFigure />}
+
+          {/* Lighting overlays sit above everything so the whole scene —
+              furniture and items — shares one light (§7.4). Strengths are
+              tokens: daylight in the morning café, dim + lamp glow in the
+              evening café. Static fills; no animation, nothing to reduce. */}
+          <g pointerEvents="none">
+            <rect
+              x="0" y="0" width={SCENE_W} height={SCENE_H}
+              fill="var(--ff-ocean-900)"
+              style={{ opacity: "var(--ff-cafe-dim)" }}
+            />
+            <rect
+              x="0" y="0" width={SCENE_W} height={SCENE_H}
+              fill="url(#cafe-daylight)"
+              style={{ opacity: "var(--ff-cafe-glow-day)" }}
+            />
+            <rect
+              x="0" y="0" width={SCENE_W} height={SCENE_H}
+              fill="url(#cafe-lamp)"
+              style={{ opacity: "var(--ff-cafe-glow-lamp)" }}
+            />
+          </g>
+        </svg>
+      </div>
+
+      {/* Floating back affordance — soft, low-opacity, top-left, safe-area aware. */}
+      <button
+        onClick={() => router.back()}
+        onPointerDown={(e) => e.stopPropagation()}
+        aria-label="Back"
+        style={{
+          position: "absolute",
+          top: "calc(env(safe-area-inset-top, 0px) + 12px)",
+          left: "calc(env(safe-area-inset-left, 0px) + 12px)",
+          width: 40,
+          height: 40,
+          borderRadius: "var(--ff-radius-pill)",
+          border: "none",
+          background: "color-mix(in srgb, var(--ff-surface) 60%, transparent)",
+          backdropFilter: "blur(6px)",
+          WebkitBackdropFilter: "blur(6px)",
+          color: "var(--ff-ink-soft)",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          cursor: "pointer",
+          opacity: backVisible ? 1 : 0,
+          transition: "opacity var(--ff-ease-fade)",
+          pointerEvents: backVisible ? "auto" : "none",
+        }}
+      >
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+          <path d="M12 4L6 10L12 16" />
+        </svg>
+      </button>
+
+      {/* Dev-only composition toggle. */}
+      {devEnabled && (
+        <button
+          onClick={() => setDevFill((v) => !v)}
+          onPointerDown={(e) => e.stopPropagation()}
+          style={{
+            position: "absolute",
+            bottom: "calc(env(safe-area-inset-bottom, 0px) + 12px)",
+            right: "calc(env(safe-area-inset-right, 0px) + 12px)",
+            padding: "8px 12px",
+            borderRadius: "var(--ff-radius-pill)",
+            border: "1px solid var(--ff-cafe-line-soft)",
+            background: devFill
+              ? "var(--ff-ocean-600)"
+              : "color-mix(in srgb, var(--ff-surface) 70%, transparent)",
+            color: devFill ? "var(--ff-white)" : "var(--ff-ink-muted)",
+            fontFamily: "var(--ff-font-body)",
+            fontSize: 12,
+            cursor: "pointer",
+          }}
+        >
+          {devFill ? "Showing all slots" : "Fill all slots"}
+        </button>
+      )}
+    </main>
+  );
+}
+
+// ─── Furniture ───────────────────────────────────────────────────────────────
+// All colours are design tokens (globals.css) — the same geometry renders the
+// morning café in light mode and the evening café in dark mode (§7.4). The
+// register is the mockup's: cream wall, oak surfaces, walnut body, cabinet
+// green below the counter, brass hardware.
+function Furniture({ railInstalled }: { railInstalled: boolean }) {
+  const OAK = "var(--ff-wood-oak)";
+  const WALNUT = "var(--ff-wood-walnut)";
+  const LINE = "var(--ff-cafe-line)";
+  const LINE_SOFT = "var(--ff-cafe-line-soft)";
+  return (
+    <g>
+      {/* Wall */}
+      <rect x="0" y="0" width={SCENE_W} height="662" fill="var(--ff-cafe-wall)" />
+      <rect x="0" y="0" width={SCENE_W} height="662" fill="var(--ff-cafe-wall-shade)" opacity="0.25" />
+      {/* Floor — warm planks */}
+      <rect x="0" y="660" width={SCENE_W} height="100" fill="var(--ff-cafe-floor)" />
+      <line x1="0" y1="661" x2={SCENE_W} y2="661" stroke={LINE} strokeWidth="1.5" opacity="0.5" />
+      <g stroke="var(--ff-cafe-floor-dark)" strokeWidth="1" opacity="0.5">
+        <line x1="0" y1="700" x2={SCENE_W} y2="700" />
+        <line x1="0" y1="732" x2={SCENE_W} y2="732" />
+        <line x1="90" y1="662" x2="90" y2="700" />
+        <line x1="250" y1="662" x2="250" y2="700" />
+        <line x1="170" y1="700" x2="170" y2="732" />
+        <line x1="320" y1="700" x2="320" y2="732" />
+      </g>
+
+      {/* Window, upper-right — frame + deep panes (evening: dusk blue-green) */}
+      <g>
+        <rect x="258" y="36" width="126" height="136" rx="5" fill="var(--ff-cafe-window-frame)" stroke={LINE} strokeWidth="1.5" />
+        <rect x="266" y="44" width="110" height="120" fill="var(--ff-cafe-window-sky)" />
+        <line x1="321" y1="44" x2="321" y2="164" stroke="var(--ff-cafe-window-frame)" strokeWidth="5" />
+        <line x1="266" y1="104" x2="376" y2="104" stroke="var(--ff-cafe-window-frame)" strokeWidth="5" />
+      </g>
+
+      {/* Shelves — two tiers each (A: y=118/164, B: y=216/262), walnut brackets */}
+      {[118, 164, 216, 262].map((y) => (
+        <g key={y}>
+          <rect x="36" y={y} width="222" height="5" rx="2" fill={OAK} stroke={LINE} strokeWidth="1" />
+          <path d={`M 48 ${y + 5} v 7 l 6 -7 Z`} fill={WALNUT} />
+          <path d={`M 240 ${y + 5} v 7 l 6 -7 Z`} fill={WALNUT} />
+        </g>
+      ))}
+
+      {/* Mug rail — installed only after the 900-min anchor (§4.3) */}
+      {railInstalled && (
+        <g>
+          <rect x="52" y="292" width="300" height="4" rx="2" fill="var(--ff-roast-espresso)" />
+          <circle cx="54" cy="294" r="3" fill="var(--ff-roast-espresso)" />
+          <circle cx="350" cy="294" r="3" fill="var(--ff-roast-espresso)" />
+          {Array.from({ length: 10 }, (_, i) => {
+            const x = 60 + ((344 - 60) / 9) * i;
+            return <path key={i} d={`M ${x} 296 q -3 5 0 8`} fill="none" stroke={LINE} strokeWidth="1.5" strokeLinecap="round" />;
+          })}
+        </g>
+      )}
+
+      {/* Counter — oak top, walnut apron */}
+      <rect x="20" y="356" width="360" height="76" fill={OAK} />
+      <ellipse cx="200" cy="356" rx="180" ry="7" fill={OAK} stroke={LINE} strokeWidth="1" opacity="0.9" />
+      <line x1="24" y1="372" x2="376" y2="372" stroke={WALNUT} strokeWidth="0.8" opacity="0.4" />
+      <rect x="20" y="430" width="360" height="20" fill={WALNUT} />
+      <line x1="20" y1="356" x2="20" y2="450" stroke={LINE} strokeWidth="1" opacity="0.3" />
+
+      {/* Open drawer showing supplies compartment */}
+      <rect x="44" y="452" width="312" height="92" rx="4" fill={WALNUT} />
+      <rect x="54" y="460" width="292" height="76" rx="3" fill="var(--ff-wood-deep)" />
+      <rect x="54" y="460" width="292" height="10" rx="3" fill="var(--ff-cafe-line-soft)" opacity="0.6" />
+      <g stroke={LINE_SOFT} strokeWidth="1.2">
+        <line x1="127" y1="462" x2="127" y2="534" />
+        <line x1="200" y1="462" x2="200" y2="534" />
+        <line x1="273" y1="462" x2="273" y2="534" />
+      </g>
+      <circle cx="200" cy="540" r="3.5" fill="var(--ff-cafe-brass)" stroke={LINE} strokeWidth="1" />
+
+      {/* Cabinet — the reference images' green, panelled doors, brass knobs */}
+      <rect x="20" y="544" width="360" height="118" fill="var(--ff-cafe-cabinet)" />
+      <rect x="36" y="556" width="156" height="92" rx="3" fill="var(--ff-cafe-cabinet-panel)" stroke="var(--ff-cafe-cabinet-dark)" strokeWidth="2" />
+      <rect x="46" y="566" width="136" height="72" rx="2" fill="none" stroke="var(--ff-cafe-cabinet-dark)" strokeWidth="1.5" />
+      <rect x="208" y="556" width="156" height="92" rx="3" fill="var(--ff-cafe-cabinet-panel)" stroke="var(--ff-cafe-cabinet-dark)" strokeWidth="2" />
+      <rect x="218" y="566" width="136" height="72" rx="2" fill="none" stroke="var(--ff-cafe-cabinet-dark)" strokeWidth="1.5" />
+      <circle cx="184" cy="600" r="3.5" fill="var(--ff-cafe-brass)" />
+      <circle cx="216" cy="600" r="3.5" fill="var(--ff-cafe-brass)" />
+      <rect x="20" y="650" width="360" height="12" fill="var(--ff-cafe-cabinet-dark)" />
+
+      {/* Wall lamp — the room's light source, at the origin of the cafe-lamp
+          glow. Ambient furniture, present from day one (§7.3). */}
+      <WallLamp />
+    </g>
+  );
+}
+
+// ─── Dev fill ────────────────────────────────────────────────────────────────
+// Every slot filled for composition tuning at true full-screen size — with
+// ZONE-APPROPRIATE symbols (mugs on the rail, small supplies in the drawer,
+// frames on the wall), cycling each zone's plausible items and their real
+// colorways. Deterministic; no randomness.
+
+const DEV_ZONE_ITEMS: Record<CafeZone, string[]> = {
+  shelfA: ["beans-jar", "canister", "sugar-cube-jar", "biscotti-jar", "cocoa-tin", "succulent", "saucer-stack"],
+  shelfB: ["demitasse", "book-stack", "egg-cup", "pothos-bottle", "cinnamon-shaker", "brass-kettle", "saucer-stack"],
+  mugRail: ["ceramic-mug"],
+  counter: ["espresso-spoons", "milk-pitcher", "recipe-card", "butter-dish", "tall-glass", "carafe", "serving-tray", "hand-grinder", "marble-slab", "dispenser-jar", "cork-coasters", "tea-towel"],
+  drawer: ["matchbox", "honey-dipper", "latte-stencil", "espresso-spoons", "sugar-cube-jar"],
+  wall: ["framed-print", "framed-postcard", "note-card"],
+  floor: ["woven-basket", "trailing-plant", "table-lamp", "stool-cushion"],
+};
+
+// id → ItemDef lookup across all pools, for real colorways in dev fill.
+const ITEM_BY_ID: Record<string, ItemDef> = Object.fromEntries(
+  Object.values(POOLS).flat().map((d) => [d.id, d])
+);
+
+function devFillItems(): PlacedItem[] {
+  const perZoneCount: Record<string, number> = {};
+  return FILL_ORDER.map((ref, i) => {
+    const zoneList = DEV_ZONE_ITEMS[ref.zone];
+    const n = perZoneCount[ref.zone] ?? 0;
+    perZoneCount[ref.zone] = n + 1;
+    const itemId = zoneList[n % zoneList.length];
+    const def = ITEM_BY_ID[itemId];
+    const colorwayKey = def.colorways[n % def.colorways.length];
+    return {
+      sessionId: `dev-${i}`,
+      itemId,
+      symbolId: `it-${itemId}`,
+      built: true,
+      name: def.name,
+      drink: def.pool,
+      zone: ref.zone,
+      slotIndex: ref.index,
+      x: ref.x,
+      y: ref.y,
+      colorway: CAFE_COLORWAYS[colorwayKey],
+      variantIndex: n % def.colorways.length,
+      earnedAt: 0,
+      taskName: "",
+    } as PlacedItem;
+  });
+}
+
+// Every on-counter anchor present, in its reserved position — so ?fill=1
+// previews the counter at full depth (the espresso machine as the crown).
+function devFillAnchors(): PlacedAnchor[] {
+  let idx = 0;
+  return ANCHORS.map((a) => {
+    const onCounter = a.onCounter;
+    const slot = onCounter && idx < ANCHOR_SLOTS.length ? ANCHOR_SLOTS[idx++] : null;
+    return {
+      id: a.id,
+      label: a.label,
+      minutes: a.minutes,
+      onCounter,
+      x: slot ? slot.x : null,
+      y: slot ? slot.y : null,
+    };
+  });
+}
