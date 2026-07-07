@@ -6,6 +6,7 @@ import { getTodayDay, getDay, saveDay, addSession, getSessionCountsByTaskId, Day
 import { getSessionCount } from "@/lib/progressive";
 import { getTheme, setTheme, isSoundOn, setSoundOn, Theme } from "@/lib/settings";
 
+
 const SUSPENDED_KEY = "ff_suspended";
 const DURATION_KEY = "ff_duration";
 const VALID_DURATIONS = [15, 25, 50];
@@ -74,6 +75,11 @@ function emptySlot(index: number): TaskSlot {
 
 const MAX_DOTS = 4;
 
+// The Focus Garden entry point is hidden from the UI (the Café Corner is the
+// living record now), but all garden code — route, renderer, icon — stays in
+// the codebase. Flip this to bring the icon back.
+const SHOW_GARDEN_ENTRY = false;
+
 const DURATIONS: { label: string; value: number }[] = [
   { label: "Light · 15", value: 15 },
   { label: "Standard · 25", value: 25 },
@@ -101,7 +107,7 @@ const ALL_COMPLETE_MESSAGES = [
   "Nothing left to prove today. Stay only if it feels good.",
   "You did what you came to do. The rest of today belongs to you.",
   "Today's version of enough has been met. Everything after this is a gift, not a task.",
-  "All three, touched. From here, focus is just something you enjoy.",
+  "All three tasks done for the day. From here, focus is just something you enjoy.",
 ];
 
 function dayOfYear(d: Date): number {
@@ -337,8 +343,11 @@ export default function TodayPage() {
   const todayLabel = todayDate ? formatDate(todayDate) : "";
 
   const filledSlots = slots.filter((s) => s.name.trim());
+  // "All done" means the full ritual: three tasks named AND all three checked.
+  // With one or two tasks the normal Start Focusing flow stays — the message
+  // (and Free Focus) never claims "all three" when three don't exist.
   const allTasksComplete =
-    loaded && filledSlots.length > 0 && filledSlots.every((s) => s.completed);
+    loaded && filledSlots.length === 3 && filledSlots.every((s) => s.completed);
   const allCompleteMessage =
     ALL_COMPLETE_MESSAGES[dayOfYear(new Date()) % ALL_COMPLETE_MESSAGES.length];
 
@@ -873,6 +882,7 @@ export default function TodayPage() {
             )}
           </div>
 
+          {SHOW_GARDEN_ENTRY && (
           <button
             onClick={() => router.push("/garden")}
             aria-label="Focus Garden"
@@ -890,6 +900,7 @@ export default function TodayPage() {
           >
             <GardenIcon />
           </button>
+          )}
 
           {/* The Café Corner (Screen 6, replacing the garden — kept alongside
               during the incremental build, Addendum §0). */}

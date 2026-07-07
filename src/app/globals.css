@@ -82,7 +82,7 @@
   --ff-cafe-dim:           0;
 
   /* Light mode color tokens (default) */
-  --ff-bg:        #F4F8F7;
+  --ff-bg:        #E6F4F1; /* light teal-green wash */
   --ff-surface:   #FFFFFF;
   --ff-ink:       #1A2E2A;
   --ff-ink-soft:  #3D5452;
@@ -220,7 +220,7 @@
 
 /* Light mode — manual override (wins over media query) */
 [data-theme="light"] {
-  --ff-bg:        #F4F8F7;
+  --ff-bg:        #E6F4F1; /* light teal-green wash */
   --ff-surface:   #FFFFFF;
   --ff-ink:       #1A2E2A;
   --ff-ink-soft:  #3D5452;

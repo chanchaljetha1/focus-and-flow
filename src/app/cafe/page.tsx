@@ -25,11 +25,13 @@ import {
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
 } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getAllSessions, getBloomDayCount } from "@/lib/db";
 import {
   buildCafeState,
+  itemsSince,
   CafeState,
   PlacedItem,
   PlacedAnchor,
@@ -41,6 +43,7 @@ import {
   ItemDef,
   CafeZone,
 } from "@/lib/cafe";
+import { getLastCafeVisit, setLastCafeVisit } from "@/lib/cafe-storage";
 import { CafeItemDefs, CafeItem } from "@/lib/cafe-items";
 import { AnchorEquipment } from "@/lib/cafe-anchors";
 import {
@@ -50,6 +53,7 @@ import {
   BloomVase,
   isPersonPresentToday,
 } from "@/lib/cafe-presence";
+
 
 const SCENE_W = 400;
 const SCENE_H = 760;
@@ -87,6 +91,11 @@ function CafeCorner() {
   const searchParams = useSearchParams();
   const [state, setState] = useState<CafeState | null>(null);
 
+  // Since-You-Were-Here reveal (§5.2): items earned since the last visit fade
+  // in one by one, in the order they were earned. Keyed by sessionId → stagger
+  // index. On a first-ever visit nothing animates (the whole corner is new).
+  const [revealOrder, setRevealOrder] = useState<Record<string, number>>({});
+
   // Dev-only composition toggle: render every slot filled (§11 step 1). Enabled
   // in development, or with ?fill=1 in any build.
   const devEnabled =
@@ -95,7 +104,19 @@ function CafeCorner() {
 
   useEffect(() => {
     Promise.all([getAllSessions(), getBloomDayCount()]).then(
-      ([sessions, bloomDays]) => setState(buildCafeState(sessions, { bloomDays }))
+      ([sessions, bloomDays]) => {
+        const next = buildCafeState(sessions, { bloomDays });
+        setState(next);
+
+        const lastVisit = getLastCafeVisit();
+        if (lastVisit != null) {
+          const fresh = itemsSince(next, lastVisit).filter((p) => p.slotIndex >= 0);
+          setRevealOrder(
+            Object.fromEntries(fresh.map((p, i) => [p.sessionId, i]))
+          );
+        }
+        setLastCafeVisit(Date.now());
+      }
     );
   }, []);
 
@@ -245,14 +266,15 @@ function CafeCorner() {
               the counter reads as three shallow depths, not stacked rows. */}
           <g>
             {placedItems.filter(isCounterBack).map((p) => (
-              <CafeItem
-                key={p.sessionId + p.itemId}
-                symbolId={p.symbolId}
-                x={p.x}
-                y={p.y}
-                colorway={p.colorway}
-                scale={itemScale(p)}
-              />
+              <Reveal key={p.sessionId + p.itemId} order={revealOrder[p.sessionId]}>
+                <CafeItem
+                  symbolId={p.symbolId}
+                  x={p.x}
+                  y={p.y}
+                  colorway={p.colorway}
+                  scale={itemScale(p)}
+                />
+              </Reveal>
             ))}
           </g>
 
@@ -273,14 +295,15 @@ function CafeCorner() {
               .filter((p) => !isCounterBack(p))
               .sort((a, b) => a.y - b.y)
               .map((p) => (
-                <CafeItem
-                  key={p.sessionId + p.itemId}
-                  symbolId={p.symbolId}
-                  x={p.x}
-                  y={p.y}
-                  colorway={p.colorway}
-                  scale={itemScale(p)}
-                />
+                <Reveal key={p.sessionId + p.itemId} order={revealOrder[p.sessionId]}>
+                  <CafeItem
+                    symbolId={p.symbolId}
+                    x={p.x}
+                    y={p.y}
+                    colorway={p.colorway}
+                    scale={itemScale(p)}
+                  />
+                </Reveal>
               ))}
           </g>
 
@@ -314,6 +337,23 @@ function CafeCorner() {
         </svg>
       </div>
 
+      {/* Since-You-Were-Here reveal animation. Items new since the last visit
+          start invisible and settle in one by one after the scene has had a
+          moment to breathe. transform-box makes the SVG group scale from its
+          own footprint rather than the scene origin. */}
+      <style>{`
+        .cafe-reveal {
+          opacity: 0;
+          transform-box: fill-box;
+          transform-origin: 50% 85%;
+          animation: cafeRevealIn 800ms ease-out forwards;
+        }
+        @keyframes cafeRevealIn {
+          0%   { opacity: 0; transform: translateY(4px) scale(0.9); }
+          100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+      `}</style>
+
       {/* Floating back affordance — soft, low-opacity, top-left, safe-area aware. */}
       <button
         onClick={() => router.back()}
@@ -345,6 +385,35 @@ function CafeCorner() {
         </svg>
       </button>
 
+      {/* Quiet fact — the corner's only number. A fact, never a score: no
+          target, no percentage, nothing to lose. Shares the back affordance's
+          fade so the scene returns to stillness. */}
+      {(state?.totalSessions ?? 0) > 0 && (
+        <p
+          style={{
+            position: "absolute",
+            bottom: "calc(env(safe-area-inset-bottom, 0px) + 14px)",
+            left: 0,
+            right: 0,
+            textAlign: "center",
+            fontFamily: "var(--ff-font-display)",
+            fontStyle: "italic",
+            fontWeight: 300,
+            fontSize: "12.5px",
+            letterSpacing: "0.01em",
+            color: "var(--ff-ink-soft)",
+            opacity: backVisible ? 0.8 : 0,
+            transition: "opacity var(--ff-ease-fade)",
+            pointerEvents: "none",
+            margin: 0,
+          }}
+        >
+          {state!.totalSessions === 1
+            ? "1 session lives in this corner."
+            : `${state!.totalSessions} sessions live in this corner.`}
+        </p>
+      )}
+
       {/* Dev-only composition toggle. */}
       {devEnabled && (
         <button
@@ -370,6 +439,28 @@ function CafeCorner() {
         </button>
       )}
     </main>
+  );
+}
+
+// ─── Reveal wrapper ──────────────────────────────────────────────────────────
+// Wraps a placed item that arrived since the last visit in a staggered fade-in.
+// `order` is the item's position in the earned-since-last-visit sequence;
+// undefined means the item was already here and renders unwrapped.
+function Reveal({
+  order,
+  children,
+}: {
+  order: number | undefined;
+  children: ReactNode;
+}) {
+  if (order === undefined) return <>{children}</>;
+  return (
+    <g
+      className="cafe-reveal"
+      style={{ animationDelay: `${700 + order * 320}ms` }}
+    >
+      {children}
+    </g>
   );
 }
 

@@ -108,53 +108,59 @@ export interface ItemDef {
 }
 
 // Espresso pool (15-min) — small & charming. Per the v1.1 charm-density rule
-// (§4.2), the most characterful, story-carrying objects live here by design;
-// the four built first are chosen to carry that charm at small size.
+// (§4.2), the most characterful, story-carrying objects live here by design.
+// Cycle order is tuned so the FIRST loop spreads across the room (shelfB →
+// wall → drawer → shelfA → counter → …) rather than stacking the visual
+// centre; counter-affinity items sit late and apart in the cycle.
 export const ESPRESSO_POOL: ItemDef[] = [
   { id: "demitasse", name: "a demitasse cup", pool: "espresso", zone: "shelfB", colorways: ["cream", "caramel", "terracotta", "ocean"], built: true },
+  { id: "note-card", name: "a folded note card", pool: "espresso", zone: "wall", colorways: ["cream", "sage", "ocean"], built: true },
+  { id: "matchbox", name: "a matchbox", pool: "espresso", zone: "drawer", colorways: ["terracotta", "cream", "sage"], built: true },
   { id: "saucer-stack", name: "a stack of tiny saucers", pool: "espresso", zone: "shelfA", colorways: ["cream", "sage", "caramel"], built: true },
   { id: "espresso-spoons", name: "espresso spoons in a glass", pool: "espresso", zone: "counter", colorways: ["glass", "ocean", "cream"], built: true },
-  { id: "sugar-cube-jar", name: "a jar of sugar cubes", pool: "espresso", zone: "shelfA", colorways: ["glass", "cream", "caramel"], built: true },
   { id: "succulent", name: "a small succulent", pool: "espresso", zone: "shelfA", colorways: ["mist", "sage", "ocean"], built: true },
-  { id: "cork-coasters", name: "a set of cork coasters", pool: "espresso", zone: "counter", colorways: ["caramel", "oak", "walnut"], built: true },
-  { id: "matchbox", name: "a matchbox", pool: "espresso", zone: "drawer", colorways: ["terracotta", "cream", "sage"], built: true },
   { id: "honey-dipper", name: "a honey dipper", pool: "espresso", zone: "drawer", colorways: ["oak", "caramel", "cream"], built: true },
   { id: "egg-cup", name: "a salt-glaze egg cup", pool: "espresso", zone: "shelfB", colorways: ["cream", "ocean", "sage"], built: true },
+  { id: "sugar-cube-jar", name: "a jar of sugar cubes", pool: "espresso", zone: "shelfA", colorways: ["glass", "cream", "caramel"], built: true },
+  { id: "cork-coasters", name: "a set of cork coasters", pool: "espresso", zone: "counter", colorways: ["caramel", "oak", "walnut"], built: true },
   { id: "cocoa-tin", name: "a mini tin of cocoa", pool: "espresso", zone: "shelfA", colorways: ["terracotta", "espresso", "cream"], built: true },
   { id: "biscotti-jar", name: "a small biscotti jar", pool: "espresso", zone: "shelfA", colorways: ["glass", "caramel", "cream"], built: true },
-  { id: "note-card", name: "a folded note card", pool: "espresso", zone: "wall", colorways: ["cream", "sage", "ocean"], built: true },
 ];
 
 // Cappuccino pool (25-min) — everyday warmth. The ceramic mug is the workhorse.
+// Cycle order spreads the first loop across the room; its four counter items
+// land at positions 5, 8, 10 and 12 so the counter fills gently, not first.
 export const CAPPUCCINO_POOL: ItemDef[] = [
   { id: "ceramic-mug", name: "a ceramic mug", pool: "cappuccino", zone: "mugRail", colorways: ["cream", "caramel", "terracotta", "sage"], built: true },
-  { id: "milk-pitcher", name: "a milk pitcher", pool: "cappuccino", zone: "counter", colorways: ["sage", "ocean", "cream"], built: true },
-  { id: "beans-jar", name: "a glass jar of beans", pool: "cappuccino", zone: "shelfA", colorways: ["glass", "espresso", "caramel"], built: true },
-  { id: "tea-towel", name: "a tea towel on a hook", pool: "cappuccino", zone: "counter", colorways: ["cream", "ocean", "sage", "terracotta"], built: true },
-  { id: "pothos-bottle", name: "a pothos sprig in a bottle", pool: "cappuccino", zone: "shelfB", colorways: ["mist", "glass", "ocean"], built: true },
-  { id: "cinnamon-shaker", name: "a cinnamon shaker", pool: "cappuccino", zone: "shelfB", colorways: ["caramel", "cream", "espresso"], built: true },
-  { id: "recipe-card", name: "a recipe card in a stand", pool: "cappuccino", zone: "counter", colorways: ["cream", "sage", "oak"], built: true },
-  { id: "book-stack", name: "a small stack of books", pool: "cappuccino", zone: "shelfB", colorways: ["terracotta", "ocean", "sage", "cream"], built: true },
-  { id: "canister", name: "a canister with a wooden lid", pool: "cappuccino", zone: "shelfA", colorways: ["cream", "sage", "oak"], built: true },
-  { id: "latte-stencil", name: "a latte-art stencil", pool: "cappuccino", zone: "drawer", colorways: ["sage", "ocean", "cream"], built: true },
-  { id: "butter-dish", name: "a ceramic butter dish", pool: "cappuccino", zone: "counter", colorways: ["cream", "caramel", "sage"], built: true },
   { id: "framed-postcard", name: "a small framed postcard", pool: "cappuccino", zone: "wall", colorways: ["ocean", "terracotta", "cream"], built: true },
+  { id: "beans-jar", name: "a glass jar of beans", pool: "cappuccino", zone: "shelfA", colorways: ["glass", "espresso", "caramel"], built: true },
+  { id: "latte-stencil", name: "a latte-art stencil", pool: "cappuccino", zone: "drawer", colorways: ["sage", "ocean", "cream"], built: true },
+  { id: "milk-pitcher", name: "a milk pitcher", pool: "cappuccino", zone: "counter", colorways: ["sage", "ocean", "cream"], built: true },
+  { id: "pothos-bottle", name: "a pothos sprig in a bottle", pool: "cappuccino", zone: "shelfB", colorways: ["mist", "glass", "ocean"], built: true },
+  { id: "canister", name: "a canister with a wooden lid", pool: "cappuccino", zone: "shelfA", colorways: ["cream", "sage", "oak"], built: true },
+  { id: "tea-towel", name: "a tea towel on a hook", pool: "cappuccino", zone: "counter", colorways: ["cream", "ocean", "sage", "terracotta"], built: true },
+  { id: "book-stack", name: "a small stack of books", pool: "cappuccino", zone: "shelfB", colorways: ["terracotta", "ocean", "sage", "cream"], built: true },
+  { id: "recipe-card", name: "a recipe card in a stand", pool: "cappuccino", zone: "counter", colorways: ["cream", "sage", "oak"], built: true },
+  { id: "cinnamon-shaker", name: "a cinnamon shaker", pool: "cappuccino", zone: "shelfB", colorways: ["caramel", "cream", "espresso"], built: true },
+  { id: "butter-dish", name: "a ceramic butter dish", pool: "cappuccino", zone: "counter", colorways: ["cream", "caramel", "sage"], built: true },
 ];
 
 // Cold coffee pool (50-min) — presence pieces. Larger, calmer objects.
+// The pool is inherently counter-heavy (6 of 12), so the cycle opens with the
+// room pieces (wall, floor, shelf) and interleaves the counter items after.
 export const COLD_POOL: ItemDef[] = [
-  { id: "tall-glass", name: "a tall glass", pool: "cold-coffee", zone: "counter", colorways: ["glass", "ocean", "cream"], built: true },
-  { id: "carafe", name: "a carafe", pool: "cold-coffee", zone: "counter", colorways: ["glass", "ocean", "walnut"], built: true },
-  { id: "serving-tray", name: "a wooden serving tray", pool: "cold-coffee", zone: "counter", colorways: ["oak", "walnut", "caramel"], built: true },
-  { id: "brass-kettle", name: "a brass kettle", pool: "cold-coffee", zone: "shelfB", colorways: ["caramel", "espresso", "oak"], built: true },
-  { id: "hand-grinder", name: "a hand grinder", pool: "cold-coffee", zone: "counter", colorways: ["walnut", "espresso", "oak"], built: true },
-  { id: "table-lamp", name: "a small table lamp", pool: "cold-coffee", zone: "floor", colorways: ["cream", "caramel", "ocean"], built: true },
   { id: "framed-print", name: "a framed print", pool: "cold-coffee", zone: "wall", colorways: ["ocean", "sage", "terracotta"], built: true },
-  { id: "trailing-plant", name: "a trailing plant", pool: "cold-coffee", zone: "floor", colorways: ["mist", "sage", "ocean"], built: true },
   { id: "woven-basket", name: "a woven basket", pool: "cold-coffee", zone: "floor", colorways: ["caramel", "walnut", "oak"], built: true },
+  { id: "tall-glass", name: "a tall glass", pool: "cold-coffee", zone: "counter", colorways: ["glass", "ocean", "cream"], built: true },
+  { id: "brass-kettle", name: "a brass kettle", pool: "cold-coffee", zone: "shelfB", colorways: ["caramel", "espresso", "oak"], built: true },
+  { id: "trailing-plant", name: "a trailing plant", pool: "cold-coffee", zone: "floor", colorways: ["mist", "sage", "ocean"], built: true },
+  { id: "carafe", name: "a carafe", pool: "cold-coffee", zone: "counter", colorways: ["glass", "ocean", "walnut"], built: true },
+  { id: "table-lamp", name: "a small table lamp", pool: "cold-coffee", zone: "floor", colorways: ["cream", "caramel", "ocean"], built: true },
+  { id: "serving-tray", name: "a wooden serving tray", pool: "cold-coffee", zone: "counter", colorways: ["oak", "walnut", "caramel"], built: true },
+  { id: "stool-cushion", name: "a low stool cushion", pool: "cold-coffee", zone: "floor", colorways: ["terracotta", "ocean", "sage"], built: true },
+  { id: "hand-grinder", name: "a hand grinder", pool: "cold-coffee", zone: "counter", colorways: ["walnut", "espresso", "oak"], built: true },
   { id: "dispenser-jar", name: "a glass dispenser jar", pool: "cold-coffee", zone: "counter", colorways: ["glass", "ocean", "cream"], built: true },
   { id: "marble-slab", name: "a marble slab", pool: "cold-coffee", zone: "counter", colorways: ["sage", "cream", "glass"], built: true },
-  { id: "stool-cushion", name: "a low stool cushion", pool: "cold-coffee", zone: "floor", colorways: ["terracotta", "ocean", "sage"], built: true },
 ];
 
 export const POOLS: Record<DrinkKind, ItemDef[]> = {

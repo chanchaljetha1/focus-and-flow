@@ -6,12 +6,14 @@ const SOUND_KEY = "ff_sound_on";
 // --- Theme ---
 
 export function getTheme(): Theme {
-  if (typeof window === "undefined") return "system";
+  // Dark is the app's default: anyone who hasn't chosen a theme gets the
+  // evening palette. "system" remains available as an explicit choice.
+  if (typeof window === "undefined") return "dark";
   const stored = localStorage.getItem(THEME_KEY);
   if (stored === "light" || stored === "dark" || stored === "system") {
     return stored;
   }
-  return "system";
+  return "dark";
 }
 
 export function setTheme(theme: Theme): void {

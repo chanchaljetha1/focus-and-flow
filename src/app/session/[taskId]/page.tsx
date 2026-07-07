@@ -2,8 +2,9 @@
 
 import { Suspense, useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { useParams, useSearchParams, useRouter } from "next/navigation";
-import { addSession, getTodayDay, saveDay, Interruption } from "@/lib/db";
+import { addSession, getAllSessions, getTodayDay, saveDay, Interruption } from "@/lib/db";
 import { incrementSessionCount, getSessionCount } from "@/lib/progressive";
+import { buildCafeState } from "@/lib/cafe";
 import {
   playLoop,
   stopLoop,
@@ -12,6 +13,7 @@ import {
   getLastSound,
   SoundName,
 } from "@/lib/audio";
+
 
 const SUSPENDED_KEY = "ff_suspended";
 
@@ -90,6 +92,9 @@ function SessionContent() {
   const [isPaused, setIsPaused] = useState(false);
   const [isComplete, setIsComplete] = useState(false);
   const [showGarden, setShowGarden] = useState(false);
+  // What this session added to the Café Corner — e.g. "a ceramic mug". Shown
+  // as one quiet line in the completion moment; never framed as a reward.
+  const [arrivalName, setArrivalName] = useState<string | null>(null);
   const [sound, setSound] = useState<SoundName>(
     (suspendedInit?.sound as SoundName) ?? "quiet-momentum"
   );
@@ -111,8 +116,8 @@ function SessionContent() {
   );
 
   const saveSessionAndAdvance = useCallback(
-    async (finalElapsed: number, markTaskComplete = false) => {
-      if (sessionSavedRef.current) return;
+    async (finalElapsed: number, markTaskComplete = false): Promise<string | null> => {
+      if (sessionSavedRef.current) return null;
       sessionSavedRef.current = true;
 
       const interruptions = interruptionsRef.current;
@@ -122,7 +127,7 @@ function SessionContent() {
       );
       const actualFocusTime = Math.round((finalElapsed - interruptedMs) / 1000 / 60);
 
-      await addSession({
+      const saved = await addSession({
         taskName,
         taskId,
         startTime: startWallTime.current,
@@ -133,6 +138,18 @@ function SessionContent() {
         soundUsed: sound,
         completed: true,
       });
+
+      // Ask the café engine what this session placed in the corner — the same
+      // pure derivation the café screen uses, so the name is always accurate.
+      let arrival: string | null = null;
+      try {
+        const all = await getAllSessions();
+        const cafe = buildCafeState(all);
+        const placed = cafe.placedItems.find((p) => p.sessionId === saved.id);
+        arrival = placed?.name ?? null;
+      } catch {
+        arrival = null;
+      }
 
       incrementSessionCount();
 
@@ -150,6 +167,8 @@ function SessionContent() {
         );
         await saveDay({ ...today, tasks: updatedTasks, sessionCount: today.sessionCount + 1 });
       }
+
+      return arrival;
     },
     [taskId, taskName, totalDuration, slotIndex, sound]
   );
@@ -191,10 +210,12 @@ function SessionContent() {
         playCompletionSound();
 
         setTimeout(async () => {
-          await saveSessionAndAdvance(totalDurationMs);
+          const arrival = await saveSessionAndAdvance(totalDurationMs);
+          setArrivalName(arrival);
           setShowGarden(true);
           const isFirstSession = getSessionCount() === 1;
-          const gardenDelay = isFirstSession ? 2000 : 1500;
+          // The arrival line needs a beat longer to be read than the leaf alone.
+          const gardenDelay = arrival ? 3000 : isFirstSession ? 2000 : 1500;
 
           let breakUrl = `/break?taskId=${encodeURIComponent(taskId)}&name=${encodeURIComponent(taskName)}&slot=${slotIndex}&dur=${totalDuration}`;
           if (isFirstSession) breakUrl += "&firstSession=1";
@@ -539,15 +560,17 @@ function SessionContent() {
         )}
       </div>
 
-      {/* Garden growth moment */}
+      {/* Garden growth moment + café arrival line */}
       {showGarden && (
         <div
           style={{
             position: "absolute",
             inset: 0,
             display: "flex",
+            flexDirection: "column",
             alignItems: "center",
             justifyContent: "center",
+            gap: "var(--ff-space-3)",
             pointerEvents: "none",
           }}
         >
@@ -558,10 +581,34 @@ function SessionContent() {
           >
             <LeafSVG />
           </div>
+          {arrivalName && (
+            <p
+              style={{
+                fontFamily: "var(--ff-font-display)",
+                fontSize: "15px",
+                fontWeight: 300,
+                fontStyle: "italic",
+                letterSpacing: "-0.01em",
+                color: "var(--ff-ink-soft)",
+                textAlign: "center",
+                margin: 0,
+                padding: "0 24px",
+                opacity: 0,
+                animation: "ff-arrival-fade 700ms ease 500ms forwards",
+              }}
+            >
+              {arrivalName.charAt(0).toUpperCase() + arrivalName.slice(1)} has
+              found its place in your corner.
+            </p>
+          )}
         </div>
       )}
 
       <style>{`
+        @keyframes ff-arrival-fade {
+          from { opacity: 0; transform: translateY(6px); }
+          to   { opacity: 1; transform: translateY(0); }
+        }
         @keyframes gardenGrow {
           0%   { opacity: 0; transform: scale(0.3) translateY(20px); }
           60%  { opacity: 1; transform: scale(1.1) translateY(-4px); }

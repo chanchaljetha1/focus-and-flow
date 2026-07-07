@@ -43,6 +43,7 @@ export const viewport: Viewport = {
   minimumScale: 1,
 };
 
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -60,7 +61,7 @@ export default function RootLayout({
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{var t=localStorage.getItem("ff_theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t)}}catch(e){}`,
+            __html: `try{var t=localStorage.getItem("ff_theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t)}else if(t!=="system"){document.documentElement.setAttribute("data-theme","dark")}}catch(e){}`,
           }}
         />
       </head>
