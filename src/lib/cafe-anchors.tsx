@@ -71,7 +71,7 @@ function PourOver() {
       <rect x={-13} y={-4} width={26} height={4} rx={1.5} fill={WALNUT} stroke={LINE} strokeWidth={0.8} />
       <rect x={-12} y={-38} width={4} height={34} fill={WALNUT} />
       <rect x={-13} y={-40} width={26} height={4} rx={1.5} fill={WALNUT} stroke={LINE} strokeWidth={0.8} />
-      <path d="M-6 -40 h14 l-4.5 7.5 h-5 z" fill="var(--ff-cafe-window-frame)" opacity={0.95} stroke={LINE} strokeWidth={0.9} />
+      <path d="M-6 -40 h14 l-4.5 7.5 h-5 z" fill="var(--ff-roast-cream)" opacity={0.95} stroke={LINE} strokeWidth={0.9} />
       <path d="M-5 -22 q-2.5 11 5.5 17 q8 -6 5.5 -17 z" fill={STONE} opacity={0.5} stroke={LINE} strokeWidth={0.9} />
       <path d="M-3.5 -14 q-1 6.5 4 9.5 q5 -3 4 -9.5 z" fill={ESPRESSO} opacity={0.85} />
     </g>
@@ -86,7 +86,7 @@ function AeroPress() {
       <rect x={-12} y={-22} width={10} height={22} rx={2} fill="var(--ff-stone-200)" stroke={LINE} strokeWidth={0.9} />
       <rect x={-10.5} y={-27} width={7} height={6} rx={1.5} fill={ESPRESSO} />
       <rect x={1} y={-8} width={13} height={8} rx={1.5} fill={BRASS} stroke={LINE} strokeWidth={0.9} />
-      <circle cx={7.5} cy={-4} r={1.9} fill="var(--ff-cafe-window-frame)" />
+      <circle cx={7.5} cy={-4} r={1.9} fill="var(--ff-roast-cream)" />
     </g>
   );
 }
@@ -120,7 +120,7 @@ function EspressoMachine() {
       <rect x={-15} y={-61} width={12} height={6} rx={1.8} fill={CREAM} stroke={LINE} strokeWidth={0.7} />
       <rect x={0} y={-61} width={12} height={6} rx={1.8} fill={TERRACOTTA} stroke={LINE} strokeWidth={0.7} />
       {/* gauge + badge + dials */}
-      <circle cx={11} cy={-36} r={4.6} fill="var(--ff-cafe-window-frame)" stroke={LINE} strokeWidth={0.9} />
+      <circle cx={11} cy={-36} r={4.6} fill="var(--ff-roast-cream)" stroke={LINE} strokeWidth={0.9} />
       <line x1={11} y1={-36} x2={13.5} y2={-38.5} stroke={TERRACOTTA} strokeWidth={0.9} />
       <rect x={-17} y={-39} width={14} height={6} rx={1.5} fill={TERRACOTTA} opacity={0.9} />
       <circle cx={-12} cy={-24} r={2.8} fill={STEEL_DARK} stroke={LINE} strokeWidth={0.8} />

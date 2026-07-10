@@ -257,6 +257,33 @@ function CafeCorner() {
               <stop offset="40%" stopColor="var(--ff-cafe-glow)" stopOpacity="0.3" />
               <stop offset="100%" stopColor="var(--ff-cafe-glow)" stopOpacity="0" />
             </radialGradient>
+            {/* Form shading (§7.1 register, softened port): the sky through the
+                arched window, a glazing sheen, and low-opacity light rolling
+                across the counter, wall and cabinet so the big surfaces read
+                as lit forms instead of flat boxes. */}
+            <linearGradient id="cafe-sky" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="var(--ff-cafe-window-sky)" />
+              <stop offset="100%" stopColor="var(--ff-cafe-window-sky-lo)" />
+            </linearGradient>
+            <linearGradient id="cafe-pane-light" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.26" />
+              <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+            </linearGradient>
+            <linearGradient id="cafe-counter-form" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="var(--ff-wood-walnut)" stopOpacity="0" />
+              <stop offset="100%" stopColor="var(--ff-wood-walnut)" stopOpacity="0.22" />
+            </linearGradient>
+            <linearGradient id="cafe-wall-light" x1="1" y1="0" x2="0" y2="0.35">
+              <stop offset="0%" stopColor="var(--ff-cafe-wall-shade)" stopOpacity="0" />
+              <stop offset="100%" stopColor="var(--ff-cafe-wall-shade)" stopOpacity="0.5" />
+            </linearGradient>
+            <linearGradient id="cafe-cabinet-light" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="var(--ff-roast-cream)" stopOpacity="0.10" />
+              <stop offset="60%" stopColor="var(--ff-roast-cream)" stopOpacity="0" />
+            </linearGradient>
+            <clipPath id="cafe-window-open">
+              <path d="M 270 264 L 270 110 Q 270 50 321 50 Q 372 50 372 110 L 372 264 Z" />
+            </clipPath>
           </defs>
 
           <Furniture railInstalled={railInstalled} />
@@ -476,9 +503,9 @@ function Furniture({ railInstalled }: { railInstalled: boolean }) {
   const LINE_SOFT = "var(--ff-cafe-line-soft)";
   return (
     <g>
-      {/* Wall */}
+      {/* Wall — shade deepens away from the window so the light has a source */}
       <rect x="0" y="0" width={SCENE_W} height="662" fill="var(--ff-cafe-wall)" />
-      <rect x="0" y="0" width={SCENE_W} height="662" fill="var(--ff-cafe-wall-shade)" opacity="0.25" />
+      <rect x="0" y="0" width={SCENE_W} height="662" fill="url(#cafe-wall-light)" />
       {/* Floor — warm planks */}
       <rect x="0" y="660" width={SCENE_W} height="100" fill="var(--ff-cafe-floor)" />
       <line x1="0" y1="661" x2={SCENE_W} y2="661" stroke={LINE} strokeWidth="1.5" opacity="0.5" />
@@ -491,20 +518,46 @@ function Furniture({ railInstalled }: { railInstalled: boolean }) {
         <line x1="320" y1="700" x2="320" y2="732" />
       </g>
 
-      {/* Window, upper-right — frame + deep panes (evening: dusk blue-green) */}
+      {/* Window, upper-right — a tall arch, the scene's signature curve. The
+          glazing holds a real morning-sky gradient, two quiet clouds and a
+          glass sheen, so the window reads in light mode even against the cream
+          wall (evening: the same arch turns dusk blue-green). Bottom stops
+          above the mug rail (y=292) and the lamp bracket (y=294). */}
       <g>
-        <rect x="258" y="36" width="126" height="136" rx="5" fill="var(--ff-cafe-window-frame)" stroke={LINE} strokeWidth="1.5" />
-        <rect x="266" y="44" width="110" height="120" fill="var(--ff-cafe-window-sky)" />
-        <line x1="321" y1="44" x2="321" y2="164" stroke="var(--ff-cafe-window-frame)" strokeWidth="5" />
-        <line x1="266" y1="104" x2="376" y2="104" stroke="var(--ff-cafe-window-frame)" strokeWidth="5" />
+        <path
+          d="M 262 272 L 262 108 Q 262 42 321 42 Q 380 42 380 108 L 380 272 Z"
+          fill="var(--ff-cafe-window-frame)" stroke={LINE} strokeWidth="1.5" strokeLinejoin="round"
+        />
+        <g clipPath="url(#cafe-window-open)">
+          <rect x="270" y="50" width="102" height="214" fill="url(#cafe-sky)" />
+          <circle cx="354" cy="92" r="24" fill="var(--ff-cafe-window-cloud)" opacity="0.32" />
+          <circle cx="292" cy="176" r="17" fill="var(--ff-cafe-window-cloud)" opacity="0.24" />
+          <rect x="270" y="50" width="102" height="120" fill="url(#cafe-pane-light)" />
+        </g>
+        <line x1="321" y1="50" x2="321" y2="264" stroke="var(--ff-cafe-window-frame)" strokeWidth="5" />
+        <line x1="270" y1="152" x2="372" y2="152" stroke="var(--ff-cafe-window-frame)" strokeWidth="5" />
+        <path
+          d="M 270 264 L 270 110 Q 270 50 321 50 Q 372 50 372 110 L 372 264 Z"
+          fill="none" stroke={LINE_SOFT} strokeWidth="1"
+        />
+        {/* Sill + a small sprig pot — ambient furniture, present from day one */}
+        <rect x="252" y="268" width="138" height="9" rx="4" fill="var(--ff-cafe-window-frame)" stroke={LINE} strokeWidth="1.2" />
+        <path d="M 287 268 v -8 h 14 v 8" fill="var(--ff-roast-terracotta)" stroke={LINE} strokeWidth="1" />
+        <g fill="none" stroke="var(--ff-mist-600)" strokeWidth="1.2">
+          <path d="M 291 260 C 289 254 289 250 292 246" />
+          <path d="M 294 260 C 294 253 294 249 294 245" />
+          <path d="M 297 260 C 299 254 299 250 296 247" />
+        </g>
+        <circle cx="292" cy="245" r="2" fill="var(--ff-mist-400)" />
+        <circle cx="296" cy="246" r="2" fill="var(--ff-mist-600)" />
       </g>
 
       {/* Shelves — two tiers each (A: y=118/164, B: y=216/262), walnut brackets */}
       {[118, 164, 216, 262].map((y) => (
         <g key={y}>
-          <rect x="36" y={y} width="222" height="5" rx="2" fill={OAK} stroke={LINE} strokeWidth="1" />
-          <path d={`M 48 ${y + 5} v 7 l 6 -7 Z`} fill={WALNUT} />
-          <path d={`M 240 ${y + 5} v 7 l 6 -7 Z`} fill={WALNUT} />
+          <rect x="36" y={y} width="222" height="5" rx="2.5" fill={OAK} stroke={LINE} strokeWidth="1" />
+          <path d={`M 48 ${y + 5} v 7 q 7 -1 7 -7 Z`} fill={WALNUT} />
+          <path d={`M 246 ${y + 5} v 7 q -7 -1 -7 -7 Z`} fill={WALNUT} />
         </g>
       ))}
 
@@ -521,30 +574,35 @@ function Furniture({ railInstalled }: { railInstalled: boolean }) {
         </g>
       )}
 
-      {/* Counter — oak top, walnut apron */}
-      <rect x="20" y="356" width="360" height="76" fill={OAK} />
-      <ellipse cx="200" cy="356" rx="180" ry="7" fill={OAK} stroke={LINE} strokeWidth="1" opacity="0.9" />
-      <line x1="24" y1="372" x2="376" y2="372" stroke={WALNUT} strokeWidth="0.8" opacity="0.4" />
-      <rect x="20" y="430" width="360" height="20" fill={WALNUT} />
-      <line x1="20" y1="356" x2="20" y2="450" stroke={LINE} strokeWidth="1" opacity="0.3" />
+      {/* Counter — oak top with a curved back edge, light rolling toward a
+          bullnose front lip, walnut apron. Item baselines (y=366/396) and the
+          anchor row (y=378) sit on the same surface as before. */}
+      <path d="M 20 362 Q 200 350 380 362 L 380 424 Q 200 434 20 424 Z" fill={OAK} />
+      <path d="M 20 362 Q 200 350 380 362 L 380 424 Q 200 434 20 424 Z" fill="url(#cafe-counter-form)" />
+      <path d="M 20 362 Q 200 350 380 362" fill="none" stroke={LINE} strokeWidth="1" opacity="0.6" />
+      <path d="M 40 380 Q 200 390 360 380" fill="none" stroke={WALNUT} strokeWidth="0.8" opacity="0.4" />
+      <path d="M 20 424 Q 200 434 380 424 L 380 434 Q 200 444 20 434 Z" fill={WALNUT} opacity="0.9" />
+      <path d="M 24 434 Q 200 444 376 434 L 376 450 L 24 450 Z" fill={WALNUT} />
 
       {/* Open drawer showing supplies compartment */}
-      <rect x="44" y="452" width="312" height="92" rx="4" fill={WALNUT} />
-      <rect x="54" y="460" width="292" height="76" rx="3" fill="var(--ff-wood-deep)" />
-      <rect x="54" y="460" width="292" height="10" rx="3" fill="var(--ff-cafe-line-soft)" opacity="0.6" />
-      <g stroke={LINE_SOFT} strokeWidth="1.2">
-        <line x1="127" y1="462" x2="127" y2="534" />
-        <line x1="200" y1="462" x2="200" y2="534" />
-        <line x1="273" y1="462" x2="273" y2="534" />
+      <rect x="44" y="452" width="312" height="92" rx="10" fill={WALNUT} />
+      <rect x="54" y="460" width="292" height="76" rx="7" fill="var(--ff-wood-deep)" />
+      <rect x="54" y="460" width="292" height="12" rx="6" fill="var(--ff-cafe-line-soft)" opacity="0.55" />
+      <g stroke={LINE_SOFT} strokeWidth="1.2" strokeLinecap="round">
+        <line x1="127" y1="466" x2="127" y2="530" />
+        <line x1="200" y1="466" x2="200" y2="530" />
+        <line x1="273" y1="466" x2="273" y2="530" />
       </g>
       <circle cx="200" cy="540" r="3.5" fill="var(--ff-cafe-brass)" stroke={LINE} strokeWidth="1" />
 
-      {/* Cabinet — the reference images' green, panelled doors, brass knobs */}
+      {/* Cabinet — the reference images' green; the door insets are arched
+          panels echoing the window, brass knobs */}
       <rect x="20" y="544" width="360" height="118" fill="var(--ff-cafe-cabinet)" />
-      <rect x="36" y="556" width="156" height="92" rx="3" fill="var(--ff-cafe-cabinet-panel)" stroke="var(--ff-cafe-cabinet-dark)" strokeWidth="2" />
-      <rect x="46" y="566" width="136" height="72" rx="2" fill="none" stroke="var(--ff-cafe-cabinet-dark)" strokeWidth="1.5" />
-      <rect x="208" y="556" width="156" height="92" rx="3" fill="var(--ff-cafe-cabinet-panel)" stroke="var(--ff-cafe-cabinet-dark)" strokeWidth="2" />
-      <rect x="218" y="566" width="136" height="72" rx="2" fill="none" stroke="var(--ff-cafe-cabinet-dark)" strokeWidth="1.5" />
+      <rect x="20" y="544" width="360" height="118" fill="url(#cafe-cabinet-light)" />
+      <rect x="36" y="556" width="156" height="92" rx="8" fill="var(--ff-cafe-cabinet-panel)" stroke="var(--ff-cafe-cabinet-dark)" strokeWidth="2" />
+      <path d="M 46 638 L 46 594 Q 46 568 114 568 Q 182 568 182 594 L 182 638 Z" fill="none" stroke="var(--ff-cafe-cabinet-dark)" strokeWidth="1.5" strokeLinejoin="round" />
+      <rect x="208" y="556" width="156" height="92" rx="8" fill="var(--ff-cafe-cabinet-panel)" stroke="var(--ff-cafe-cabinet-dark)" strokeWidth="2" />
+      <path d="M 218 638 L 218 594 Q 218 568 286 568 Q 354 568 354 594 L 354 638 Z" fill="none" stroke="var(--ff-cafe-cabinet-dark)" strokeWidth="1.5" strokeLinejoin="round" />
       <circle cx="184" cy="600" r="3.5" fill="var(--ff-cafe-brass)" />
       <circle cx="216" cy="600" r="3.5" fill="var(--ff-cafe-brass)" />
       <rect x="20" y="650" width="360" height="12" fill="var(--ff-cafe-cabinet-dark)" />

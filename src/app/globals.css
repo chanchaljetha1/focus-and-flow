@@ -69,8 +69,10 @@
   --ff-cafe-brass:         #C9A45C;   /* knobs, scale, spoons */
   --ff-cafe-floor:         #B08D63;
   --ff-cafe-floor-dark:    #9A7750;
-  --ff-cafe-window-sky:    #E7F0E7;
-  --ff-cafe-window-frame:  #F4EFE4;
+  --ff-cafe-window-sky:    #CFE3DA;   /* top of the morning sky (arch glazing) */
+  --ff-cafe-window-sky-lo: #F2E6C8;   /* warm light near the sill */
+  --ff-cafe-window-frame:  #C9AE83;   /* painted oak — must separate from the wall */
+  --ff-cafe-window-cloud:  #A9C6B6;
   --ff-cafe-steel:         #C9CCC9;   /* machine bodies */
   --ff-cafe-steel-dark:    #9AA09C;
   --ff-cafe-line:          rgba(74, 62, 49, 0.55);   /* scene linework */
@@ -158,8 +160,10 @@
     --ff-cafe-brass:         #B08F4C;
     --ff-cafe-floor:         #6F5638;
     --ff-cafe-floor-dark:    #5C4529;
-    --ff-cafe-window-sky:    #14332F;
+    --ff-cafe-window-sky:    #0E2826;   /* dusk, top of the arch */
+    --ff-cafe-window-sky-lo: #2A473C;   /* softer green toward the sill */
     --ff-cafe-window-frame:  #B8AC94;
+    --ff-cafe-window-cloud:  #3C5C50;
     --ff-cafe-steel:         #9A9C97;
     --ff-cafe-steel-dark:    #6E736F;
     --ff-cafe-line:          rgba(30, 22, 14, 0.6);
@@ -206,8 +210,10 @@
   --ff-cafe-brass:         #B08F4C;
   --ff-cafe-floor:         #6F5638;
   --ff-cafe-floor-dark:    #5C4529;
-  --ff-cafe-window-sky:    #14332F;
+  --ff-cafe-window-sky:    #0E2826;   /* dusk, top of the arch */
+  --ff-cafe-window-sky-lo: #2A473C;   /* softer green toward the sill */
   --ff-cafe-window-frame:  #B8AC94;
+  --ff-cafe-window-cloud:  #3C5C50;
   --ff-cafe-steel:         #9A9C97;
   --ff-cafe-steel-dark:    #6E736F;
   --ff-cafe-line:          rgba(30, 22, 14, 0.6);
@@ -253,8 +259,10 @@
   --ff-cafe-brass:         #C9A45C;
   --ff-cafe-floor:         #B08D63;
   --ff-cafe-floor-dark:    #9A7750;
-  --ff-cafe-window-sky:    #E7F0E7;
-  --ff-cafe-window-frame:  #F4EFE4;
+  --ff-cafe-window-sky:    #CFE3DA;
+  --ff-cafe-window-sky-lo: #F2E6C8;
+  --ff-cafe-window-frame:  #C9AE83;
+  --ff-cafe-window-cloud:  #A9C6B6;
   --ff-cafe-steel:         #C9CCC9;
   --ff-cafe-steel-dark:    #9AA09C;
   --ff-cafe-line:          rgba(74, 62, 49, 0.55);
