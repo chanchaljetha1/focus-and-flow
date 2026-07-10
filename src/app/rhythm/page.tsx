@@ -35,41 +35,54 @@ function getLastNDates(n: number): string[] {
 
 interface HeatmapCell {
   key: string;
-  inWindow: boolean; // padding days (before the 30-day window / after today) render empty
+  inWindow: boolean; // padding days (outside the viewed month / after today) render empty
 }
 
-// Week-aligned calendar covering the last 30 days: rows are Monday-start
-// weeks, columns are weekdays, so a cell's position actually means something.
-function buildHeatmapWeeks(): { weeks: HeatmapCell[][]; monthLabel: string } {
+// Week-aligned calendar for a single calendar month: rows are Monday-start
+// weeks, columns are weekdays. Days outside the target month (padding at the
+// start/end of the grid) render empty. Showing one real month at a time —
+// with navigation to earlier months — replaces the old rolling 30-day window,
+// which produced a confusing two-month label like "June – July".
+function buildMonthWeeks(monthDate: Date): { weeks: HeatmapCell[][]; monthLabel: string } {
+  const firstOfMonth = new Date(monthDate.getFullYear(), monthDate.getMonth(), 1);
+  const lastOfMonth = new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 0);
+
+  // Days after today render empty, not as zero-count cells — a mid-month grid
+  // of "empty" future days would read as absence, which this app never shows.
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
-  const windowStart = new Date(today);
-  windowStart.setDate(windowStart.getDate() - 29);
+  // Back up to the Monday on/before the 1st.
+  const gridStart = new Date(firstOfMonth);
+  const startDow = gridStart.getDay();
+  gridStart.setDate(gridStart.getDate() - (startDow === 0 ? 6 : startDow - 1));
 
-  // Back up to the Monday of the window's first week.
-  const gridStart = new Date(windowStart);
-  const dow = gridStart.getDay();
-  gridStart.setDate(gridStart.getDate() - (dow === 0 ? 6 : dow - 1));
+  // Forward to the Sunday on/after the last day.
+  const gridEnd = new Date(lastOfMonth);
+  const endDow = gridEnd.getDay();
+  gridEnd.setDate(gridEnd.getDate() + (endDow === 0 ? 0 : 7 - endDow));
 
   const weeks: HeatmapCell[][] = [];
   const cursor = new Date(gridStart);
-  while (cursor <= today) {
+  while (cursor <= gridEnd) {
     const week: HeatmapCell[] = [];
     for (let i = 0; i < 7; i++) {
       week.push({
         key: localDateKey(cursor),
-        inWindow: cursor >= windowStart && cursor <= today,
+        inWindow:
+          cursor.getMonth() === monthDate.getMonth() &&
+          cursor.getFullYear() === monthDate.getFullYear() &&
+          cursor <= today,
       });
       cursor.setDate(cursor.getDate() + 1);
     }
     weeks.push(week);
   }
 
-  const startMonth = windowStart.toLocaleDateString("en-US", { month: "long" });
-  const endMonth = today.toLocaleDateString("en-US", { month: "long" });
-  const monthLabel =
-    startMonth === endMonth ? startMonth : `${startMonth} – ${endMonth}`;
+  const monthLabel = monthDate.toLocaleDateString("en-US", {
+    month: "long",
+    year: "numeric",
+  });
 
   return { weeks, monthLabel };
 }
@@ -215,14 +228,23 @@ export default function RhythmPage() {
     allTime: 0,
   });
   const [loaded, setLoaded] = useState(false);
+  const [viewedMonth, setViewedMonth] = useState<Date>(() => getMonthStart(new Date()));
+  // Month of the first-ever completed session — the back navigation's floor.
+  // Null until sessions load (or when there are none): navigation stays put.
+  const [earliestMonth, setEarliestMonth] = useState<Date | null>(null);
 
   useEffect(() => {
     getAllSessions().then((sessions) => {
       const map: Record<string, number> = {};
+      let firstStart = Infinity;
       for (const s of sessions) {
         if (!s.completed) continue;
         const date = localDateKey(new Date(s.startTime));
         map[date] = (map[date] ?? 0) + 1;
+        if (s.startTime < firstStart) firstStart = s.startTime;
+      }
+      if (firstStart !== Infinity) {
+        setEarliestMonth(getMonthStart(new Date(firstStart)));
       }
       setSessionsByDate(map);
       setBestDay(getBestFocusDay(sessions));
@@ -232,7 +254,24 @@ export default function RhythmPage() {
     });
   }, []);
 
-  const { weeks, monthLabel } = buildHeatmapWeeks();
+  const currentMonthStart = getMonthStart(new Date());
+  const isCurrentMonth =
+    viewedMonth.getFullYear() === currentMonthStart.getFullYear() &&
+    viewedMonth.getMonth() === currentMonthStart.getMonth();
+
+  const atEarliestMonth = earliestMonth === null || viewedMonth <= earliestMonth;
+
+  const goToPreviousMonth = () => {
+    if (atEarliestMonth) return;
+    setViewedMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1));
+  };
+
+  const goToNextMonth = () => {
+    if (isCurrentMonth) return;
+    setViewedMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1));
+  };
+
+  const { weeks, monthLabel } = buildMonthWeeks(viewedMonth);
 
   return (
     <main
@@ -313,20 +352,95 @@ export default function RhythmPage() {
               One row per week, one column per weekday, most recent week last. */}
           {loaded && (
             <div>
-              <p
+              <div
                 style={{
-                  fontFamily: "var(--ff-font-body)",
-                  fontSize: "11px",
-                  fontWeight: 500,
-                  letterSpacing: "0.08em",
-                  textTransform: "uppercase",
-                  color: "var(--ff-ink-muted)",
-                  textAlign: "center",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: "var(--ff-space-3)",
                   margin: "0 0 var(--ff-space-3) 0",
                 }}
               >
-                {monthLabel}
-              </p>
+                <button
+                  onClick={goToPreviousMonth}
+                  aria-label="Previous month"
+                  disabled={atEarliestMonth}
+                  style={{
+                    background: "none",
+                    border: "none",
+                    cursor: atEarliestMonth ? "default" : "pointer",
+                    padding: "4px",
+                    minHeight: "44px",
+                    minWidth: "44px",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    color: "var(--ff-ink-muted)",
+                    opacity: atEarliestMonth ? 0.3 : 1,
+                  }}
+                >
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <polyline points="13 4 7 10 13 16" />
+                  </svg>
+                </button>
+
+                <p
+                  style={{
+                    fontFamily: "var(--ff-font-body)",
+                    fontSize: "11px",
+                    fontWeight: 500,
+                    letterSpacing: "0.08em",
+                    textTransform: "uppercase",
+                    color: "var(--ff-ink-muted)",
+                    textAlign: "center",
+                    margin: 0,
+                    minWidth: "130px",
+                  }}
+                >
+                  {monthLabel}
+                </p>
+
+                <button
+                  onClick={goToNextMonth}
+                  aria-label="Next month"
+                  disabled={isCurrentMonth}
+                  style={{
+                    background: "none",
+                    border: "none",
+                    cursor: isCurrentMonth ? "default" : "pointer",
+                    padding: "4px",
+                    minHeight: "44px",
+                    minWidth: "44px",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    color: "var(--ff-ink-muted)",
+                    opacity: isCurrentMonth ? 0.3 : 1,
+                  }}
+                >
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <polyline points="7 4 13 10 7 16" />
+                  </svg>
+                </button>
+              </div>
 
               <div
                 style={{
