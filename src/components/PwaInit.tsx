@@ -6,13 +6,22 @@ export default function PwaInit() {
   const [offline, setOffline] = useState(false);
 
   useEffect(() => {
-    // Register service worker
+    // Register service worker — production only. In dev the shell cache serves
+    // stale chunks against the live server (hydration mismatches that survive
+    // dev-server restarts), so the worker must stay out of the loop entirely.
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker
-        .register("/sw.js")
-        .catch(() => {
-          // SW registration failed — app still works, just no offline support
+      if (process.env.NODE_ENV === "production") {
+        navigator.serviceWorker
+          .register("/sw.js")
+          .catch(() => {
+            // SW registration failed — app still works, just no offline support
+          });
+      } else {
+        // Clean up any worker a previous dev/prod visit left on localhost.
+        navigator.serviceWorker.getRegistrations().then((regs) => {
+          regs.forEach((r) => r.unregister());
         });
+      }
     }
 
     // Offline detection
