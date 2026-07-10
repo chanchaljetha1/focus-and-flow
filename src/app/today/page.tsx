@@ -287,6 +287,13 @@ export default function TodayPage() {
 
   function toggleComplete(index: number, e: React.MouseEvent) {
     e.stopPropagation();
+    // A task needs a name before it can be done — an unnamed slot's circle
+    // simply invites naming instead.
+    if (!slots[index]?.name.trim()) {
+      setSelectedIndex(index);
+      inputRefs.current[index]?.focus();
+      return;
+    }
     setSlots((prev) =>
       prev.map((s, i) => (i === index ? { ...s, completed: !s.completed } : s))
     );
@@ -359,13 +366,20 @@ export default function TodayPage() {
   return (
     <main
       style={{
-        minHeight: "100dvh",
+        // Framed screen: a hairline border + soft layered shadow lift the
+        // whole surface off the page for a gentle 3D card effect.
+        minHeight: "calc(100dvh - 2 * var(--ff-space-3))",
         display: "flex",
         flexDirection: "column",
         padding: "var(--ff-padding-screen)",
         maxWidth: "480px",
-        margin: "0 auto",
-        width: "100%",
+        margin: "var(--ff-space-3) auto",
+        width: "calc(100% - 2 * var(--ff-space-3))",
+        background: "var(--ff-bg)",
+        border: "1px solid var(--ff-ocean-100)",
+        borderRadius: "var(--ff-radius-lg)",
+        boxShadow:
+          "0 1px 2px rgba(11, 40, 48, 0.05), 0 8px 20px rgba(11, 40, 48, 0.08), 0 20px 44px rgba(11, 40, 48, 0.08)",
       }}
     >
       <TodayStyles />
@@ -428,38 +442,43 @@ export default function TodayPage() {
                 style={{
                   display: "flex",
                   alignItems: "center",
-                  padding: "var(--ff-padding-card)",
+                  // ~20% up from the shared card padding (16px 20px) + 52px height.
+                  padding: "20px 24px",
                   background: cardBg,
                   border: `0.5px solid ${cardBorder}`,
                   borderRadius: "var(--ff-radius-md)",
                   gap: "var(--ff-space-3)",
                   cursor: showGhost ? "pointer" : "text",
                   transition: "border-color var(--ff-ease-micro), background var(--ff-ease-micro)",
-                  minHeight: "52px",
+                  minHeight: "62px",
                 }}
               >
-                {/* Completion toggle — soft, reversible; no strikethrough. */}
+                {/* Completion toggle — soft, reversible. Needs a named task;
+                    on an empty slot it hands focus to the input instead. */}
                 <button
                   onClick={(e) => toggleComplete(i, e)}
                   aria-label={completed ? "Mark as not done" : "Mark complete"}
+                  aria-disabled={!slot.name.trim()}
+                  className={completed ? "ff-check-pop" : undefined}
                   style={{
                     flexShrink: 0,
-                    width: "20px",
-                    height: "20px",
+                    width: "24px",
+                    height: "24px",
                     borderRadius: "50%",
                     border: `1.5px solid ${completed ? "var(--ff-mist-600)" : "var(--ff-stone-200)"}`,
                     background: completed ? "var(--ff-mist-600)" : "transparent",
-                    cursor: "pointer",
+                    cursor: slot.name.trim() ? "pointer" : "text",
+                    opacity: slot.name.trim() || completed ? 1 : 0.55,
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
                     padding: 0,
-                    transition: "background var(--ff-ease-micro), border-color var(--ff-ease-micro)",
-                    minWidth: "20px",
+                    transition: "background var(--ff-ease-micro), border-color var(--ff-ease-micro), opacity var(--ff-ease-micro)",
+                    minWidth: "24px",
                   }}
                 >
                   {completed && (
-                    <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
+                    <svg width="12" height="10" viewBox="0 0 10 8" fill="none">
                       <path
                         d="M1 4L3.5 6.5L9 1"
                         stroke="white"
@@ -491,61 +510,77 @@ export default function TodayPage() {
                     Yesterday you were working on {ghost!.name} — want to continue?
                   </span>
                 ) : (
-                  <input
-                    ref={(el) => { inputRefs.current[i] = el; }}
-                    type="text"
-                    value={slot.name}
-                    onChange={(e) => updateSlotName(i, e.target.value)}
-                    onFocus={() => setSelectedIndex(i)}
-                    placeholder={i === 0 ? "What's the most important thing today?" : ""}
-                    className={i === 0 ? "ff-primary-task" : undefined}
-                    style={{
-                      flex: 1,
-                      border: "none",
-                      outline: "none",
-                      background: "transparent",
-                      fontFamily: "var(--ff-font-body)",
-                      fontSize: "14px",
-                      color: completed ? "var(--ff-ink-soft)" : "var(--ff-ink)",
-                      minWidth: 0,
-                      caretColor: "var(--ff-ocean-400)",
-                      transition: "color var(--ff-ease-micro)",
-                    }}
-                  />
+                  <div style={{ flex: 1, minWidth: 0, position: "relative" }}>
+                    <input
+                      ref={(el) => { inputRefs.current[i] = el; }}
+                      type="text"
+                      value={slot.name}
+                      onChange={(e) => updateSlotName(i, e.target.value)}
+                      onFocus={() => setSelectedIndex(i)}
+                      placeholder={i === 0 ? "What's the most important thing today?" : ""}
+                      className={i === 0 ? "ff-primary-task" : undefined}
+                      style={{
+                        width: "100%",
+                        border: "none",
+                        outline: "none",
+                        padding: 0,
+                        background: "transparent",
+                        fontFamily: "var(--ff-font-body)",
+                        fontSize: "15px",
+                        color: completed ? "var(--ff-ink-muted)" : "var(--ff-ink)",
+                        minWidth: 0,
+                        caretColor: "var(--ff-ocean-400)",
+                        transition: "color var(--ff-ease-complete)",
+                      }}
+                    />
+                    {/* Strikethrough mirror — an invisible copy of the text so
+                        the line is exactly as long as the words, sweeping
+                        left-to-right when the task is marked done. */}
+                    <span
+                      aria-hidden="true"
+                      className={`ff-strike${completed && slot.name.trim() ? " ff-strike-on" : ""}`}
+                    >
+                      {slot.name}
+                    </span>
+                  </div>
                 )}
 
-                {/* Session count + dots (hidden on a ghost offer row) */}
+                {/* Session dots (hidden on a ghost offer row). One empty dot
+                    to begin; each session adds a filled dot up to four; from
+                    the fifth the dots give way to "5×", "6×", "7×"… */}
                 {!showGhost && (
-                  <div style={{ display: "flex", alignItems: "center", gap: "6px", flexShrink: 0 }}>
-                    {count > 0 && (
+                  <div style={{ display: "flex", alignItems: "center", flexShrink: 0 }}>
+                    {count > MAX_DOTS ? (
                       <span
                         style={{
                           fontFamily: "var(--ff-font-body)",
-                          fontSize: "10px",
-                          color: "var(--ff-ink-muted)",
+                          fontSize: "11px",
+                          fontWeight: 500,
+                          color: "var(--ff-ocean-400)",
                           letterSpacing: "0.02em",
                         }}
                       >
                         {count}×
                       </span>
+                    ) : (
+                      <div style={{ display: "flex", gap: "4px" }}>
+                        {Array.from({ length: Math.max(count, 1) }).map((_, d) => (
+                          <div
+                            key={d}
+                            style={{
+                              width: "7px",
+                              height: "7px",
+                              borderRadius: "50%",
+                              background:
+                                d < count
+                                  ? "var(--ff-ocean-400)"
+                                  : "var(--ff-ocean-100)",
+                              transition: "background var(--ff-ease-micro)",
+                            }}
+                          />
+                        ))}
+                      </div>
                     )}
-                    <div style={{ display: "flex", gap: "4px" }}>
-                      {Array.from({ length: Math.min(count, MAX_DOTS) || MAX_DOTS }).map((_, d) => (
-                        <div
-                          key={d}
-                          style={{
-                            width: "7px",
-                            height: "7px",
-                            borderRadius: "50%",
-                            background:
-                              d < count
-                                ? "var(--ff-ocean-400)"
-                                : "var(--ff-ocean-100)",
-                            transition: "background var(--ff-ease-micro)",
-                          }}
-                        />
-                      ))}
-                    </div>
                   </div>
                 )}
               </div>
@@ -935,6 +970,46 @@ function TodayStyles() {
         font-style: italic;
         color: var(--ff-ink-muted);
         opacity: 0.7;
+      }
+      /* Strikethrough mirror: invisible text copy overlaying the input, so its
+         width equals the text width; the line sweeps in via scaleX. */
+      .ff-strike {
+        position: absolute;
+        left: 0;
+        top: 50%;
+        transform: translateY(-50%);
+        max-width: 100%;
+        overflow: hidden;
+        white-space: nowrap;
+        pointer-events: none;
+        color: transparent;
+        font-family: var(--ff-font-body);
+        font-size: 15px;
+      }
+      .ff-strike::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 50%;
+        width: 100%;
+        height: 1.5px;
+        border-radius: 1px;
+        background: var(--ff-ink-muted);
+        transform: scaleX(0);
+        transform-origin: left center;
+        transition: transform var(--ff-ease-complete);
+      }
+      .ff-strike-on::after {
+        transform: scaleX(1);
+      }
+      /* A small settle when the circle fills. */
+      @keyframes ffCheckPop {
+        0%   { transform: scale(0.85); }
+        60%  { transform: scale(1.12); }
+        100% { transform: scale(1); }
+      }
+      .ff-check-pop {
+        animation: ffCheckPop 300ms ease-out;
       }
       @media (prefers-color-scheme: dark) {
         .ff-today-image-fade { opacity: 0; }

@@ -7,15 +7,71 @@ import type { Session } from "@/lib/db";
 
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
+// Monday-start column headers, matching the week convention below.
+const WEEKDAY_LABELS = ["M", "T", "W", "T", "F", "S", "S"];
+
+// Local-calendar date key (YYYY-MM-DD). The old code keyed sessions by
+// toISOString(), which is UTC — an evening session could land on the *next*
+// day's cell (or fall outside the window entirely), so the heatmap disagreed
+// with the local-time week/month counts. Every date in this file must go
+// through this helper so the heatmap and the counts share one calendar.
+function localDateKey(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
 function getLastNDates(n: number): string[] {
   const dates: string[] = [];
   const today = new Date();
   for (let i = n - 1; i >= 0; i--) {
     const d = new Date(today);
     d.setDate(today.getDate() - i);
-    dates.push(d.toISOString().split("T")[0]);
+    dates.push(localDateKey(d));
   }
   return dates;
+}
+
+interface HeatmapCell {
+  key: string;
+  inWindow: boolean; // padding days (before the 30-day window / after today) render empty
+}
+
+// Week-aligned calendar covering the last 30 days: rows are Monday-start
+// weeks, columns are weekdays, so a cell's position actually means something.
+function buildHeatmapWeeks(): { weeks: HeatmapCell[][]; monthLabel: string } {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const windowStart = new Date(today);
+  windowStart.setDate(windowStart.getDate() - 29);
+
+  // Back up to the Monday of the window's first week.
+  const gridStart = new Date(windowStart);
+  const dow = gridStart.getDay();
+  gridStart.setDate(gridStart.getDate() - (dow === 0 ? 6 : dow - 1));
+
+  const weeks: HeatmapCell[][] = [];
+  const cursor = new Date(gridStart);
+  while (cursor <= today) {
+    const week: HeatmapCell[] = [];
+    for (let i = 0; i < 7; i++) {
+      week.push({
+        key: localDateKey(cursor),
+        inWindow: cursor >= windowStart && cursor <= today,
+      });
+      cursor.setDate(cursor.getDate() + 1);
+    }
+    weeks.push(week);
+  }
+
+  const startMonth = windowStart.toLocaleDateString("en-US", { month: "long" });
+  const endMonth = today.toLocaleDateString("en-US", { month: "long" });
+  const monthLabel =
+    startMonth === endMonth ? startMonth : `${startMonth} – ${endMonth}`;
+
+  return { weeks, monthLabel };
 }
 
 // Each intensity level gets a distinct hue, not just a lighter/darker shade of
@@ -36,7 +92,7 @@ function getTimeOfDayInsight(sessions: Session[]): string | null {
 
   // Gate: sessions must span at least 3 distinct days
   const distinctDays = new Set(
-    completed.map((s) => new Date(s.startTime).toISOString().split("T")[0])
+    completed.map((s) => localDateKey(new Date(s.startTime)))
   );
   if (distinctDays.size < 3) return null;
 
@@ -115,7 +171,7 @@ function getBestFocusDay(sessions: Session[]): string | null {
 
   // Need at least 14 days of data (heuristic: 14+ sessions spread across days)
   const uniqueDays = new Set(
-    recent.map((s) => new Date(s.startTime).toISOString().split("T")[0])
+    recent.map((s) => localDateKey(new Date(s.startTime)))
   );
   if (uniqueDays.size < 14) return null;
 
@@ -128,10 +184,12 @@ function getBestFocusDay(sessions: Session[]): string | null {
     dayCounts[dow]++;
   }
 
-  // Count how many times each weekday appeared in the 30-day window
+  // Count how many times each weekday appeared in the 30-day window.
+  // "T00:00:00" forces local-time parsing — a bare YYYY-MM-DD parses as UTC
+  // midnight, which shifts the weekday for anyone west of UTC.
   const dates = getLastNDates(30);
   for (const d of dates) {
-    const dow = new Date(d).getDay();
+    const dow = new Date(d + "T00:00:00").getDay();
     dayOccurrences[dow]++;
   }
 
@@ -163,7 +221,7 @@ export default function RhythmPage() {
       const map: Record<string, number> = {};
       for (const s of sessions) {
         if (!s.completed) continue;
-        const date = new Date(s.startTime).toISOString().split("T")[0];
+        const date = localDateKey(new Date(s.startTime));
         map[date] = (map[date] ?? 0) + 1;
       }
       setSessionsByDate(map);
@@ -174,7 +232,7 @@ export default function RhythmPage() {
     });
   }, []);
 
-  const dates = getLastNDates(30);
+  const { weeks, monthLabel } = buildHeatmapWeeks();
 
   return (
     <main
@@ -251,29 +309,65 @@ export default function RhythmPage() {
         }}
       >
         <div style={{ width: "100%", maxWidth: "480px" }}>
-          {/* Heatmap grid */}
+          {/* Heatmap — month label, weekday header, then Monday-start weeks.
+              One row per week, one column per weekday, most recent week last. */}
           {loaded && (
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(10, 24px)",
-                gap: "4px",
-                justifyContent: "center",
-              }}
-            >
-              {dates.map((date) => (
-                <div
-                  key={date}
-                  title={date}
-                  style={{
-                    width: "24px",
-                    height: "24px",
-                    borderRadius: "6px",
-                    background: sessionCountToColor(sessionsByDate[date] ?? 0),
-                    transition: "background 0.2s ease",
-                  }}
-                />
-              ))}
+            <div>
+              <p
+                style={{
+                  fontFamily: "var(--ff-font-body)",
+                  fontSize: "11px",
+                  fontWeight: 500,
+                  letterSpacing: "0.08em",
+                  textTransform: "uppercase",
+                  color: "var(--ff-ink-muted)",
+                  textAlign: "center",
+                  margin: "0 0 var(--ff-space-3) 0",
+                }}
+              >
+                {monthLabel}
+              </p>
+
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(7, 24px)",
+                  gap: "4px",
+                  justifyContent: "center",
+                }}
+              >
+                {WEEKDAY_LABELS.map((label, i) => (
+                  <div
+                    key={`${label}-${i}`}
+                    style={{
+                      fontFamily: "var(--ff-font-body)",
+                      fontSize: "10px",
+                      color: "var(--ff-ink-muted)",
+                      textAlign: "center",
+                      lineHeight: "16px",
+                      userSelect: "none",
+                    }}
+                  >
+                    {label}
+                  </div>
+                ))}
+
+                {weeks.flat().map((cell) => (
+                  <div
+                    key={cell.key}
+                    title={cell.inWindow ? cell.key : undefined}
+                    style={{
+                      width: "24px",
+                      height: "24px",
+                      borderRadius: "6px",
+                      background: cell.inWindow
+                        ? sessionCountToColor(sessionsByDate[cell.key] ?? 0)
+                        : "transparent",
+                      transition: "background 0.2s ease",
+                    }}
+                  />
+                ))}
+              </div>
             </div>
           )}
 
