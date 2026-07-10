@@ -206,6 +206,44 @@ export async function playBreakChime(kind: "quick" | "long"): Promise<void> {
   }
 }
 
+// Cup-set-down-on-wood for the Arrival Card (§5.1): a soft low thump with a
+// falling pitch (the wood) and one brief higher tick (the ceramic). The spec
+// leans on this beat for the felt satisfaction — keep it quiet but present.
+export async function playArrivalSound(): Promise<void> {
+  if (!isSoundOn()) return;
+
+  const audioCtx = getCtx();
+  if (audioCtx.state === "suspended") await audioCtx.resume();
+  const now = audioCtx.currentTime;
+
+  const thumpGain = audioCtx.createGain();
+  thumpGain.gain.setValueAtTime(0, now);
+  thumpGain.gain.linearRampToValueAtTime(0.5, now + 0.012);
+  thumpGain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+  thumpGain.connect(audioCtx.destination);
+
+  const thump = audioCtx.createOscillator();
+  thump.type = "sine";
+  thump.frequency.setValueAtTime(170, now);
+  thump.frequency.exponentialRampToValueAtTime(85, now + 0.2);
+  thump.connect(thumpGain);
+  thump.start(now);
+  thump.stop(now + 0.32);
+
+  const tickGain = audioCtx.createGain();
+  tickGain.gain.setValueAtTime(0, now);
+  tickGain.gain.linearRampToValueAtTime(0.14, now + 0.004);
+  tickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+  tickGain.connect(audioCtx.destination);
+
+  const tick = audioCtx.createOscillator();
+  tick.type = "sine";
+  tick.frequency.setValueAtTime(920, now);
+  tick.connect(tickGain);
+  tick.start(now);
+  tick.stop(now + 0.08);
+}
+
 export function initAudio(): void {
   getCtx();
 }

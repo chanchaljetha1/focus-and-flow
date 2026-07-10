@@ -13,9 +13,10 @@
 // a floating back affordance fades after stillness.
 //
 // Remaining steps: the staggered Since-You-Were-Here reveal (§5.2) is build
-// step 4; the Arrival Card (§5.1), provenance labels, bloom vase, person figure
-// and ambient animation are steps 5–7. Hooks for those (lastCafeVisit,
-// personEligible) are already derived by the engine.
+// step 4; provenance labels, bloom vase, person figure and ambient animation
+// are steps 6–7. The Arrival Card (§5.1) lives on the break screen
+// (cafe-arrival.ts); its tappable glimpse sheet is still pending. Hooks
+// (lastCafeVisit, personEligible) are already derived by the engine.
 
 import {
   Suspense,

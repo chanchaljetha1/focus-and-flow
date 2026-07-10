@@ -1,9 +1,13 @@
 "use client";
 
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState, type CSSProperties } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { getSessionCount } from "@/lib/progressive";
-import { playBreakChime } from "@/lib/audio";
+import { playBreakChime, playArrivalSound } from "@/lib/audio";
+import { getAllSessions } from "@/lib/db";
+import { latestArrival, arrivalLine } from "@/lib/cafe-arrival";
+import { CafeItemDefs } from "@/lib/cafe-items";
+import type { PlacedItem } from "@/lib/cafe";
 
 const INTENT_OPTIONS = ["5 minutes", "15 minutes"];
 
@@ -44,6 +48,31 @@ function BreakContent() {
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   // Fires the gentle chime exactly once, when the chosen break length is reached.
   const chimedRef = useRef(false);
+
+  // Arrival Card (§5.1): the item the just-finished session added to the café.
+  // Null when the break wasn't reached right after a completed session — the
+  // card is a moment, not a status, so a stale /break shows nothing.
+  const [arrival, setArrival] = useState<PlacedItem | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    getAllSessions().then((sessions) => {
+      if (cancelled) return;
+      const item = latestArrival(sessions, Date.now());
+      if (!item) return;
+      setArrival(item);
+      // The cup-set-down beat + one soft haptic tick carry the felt
+      // satisfaction (§5.1). Sound obeys the global setting inside the helper.
+      playArrivalSound();
+      if (typeof navigator !== "undefined") navigator.vibrate?.(15);
+    }).catch(() => {
+      // No card is a fine card — IndexedDB unavailable (private mode) or a
+      // derivation error must never disturb the break itself.
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     setSessionCount(getSessionCount());
@@ -238,6 +267,60 @@ function BreakContent() {
           }}
         />
 
+        {/* Arrival Card (§5.1) — what this session added to the café. Gentle
+            rise + fade over the garden ease; coexists with the breathing
+            animation and timer, blocks nothing. Depth-detail sessions (§3.2)
+            get the line only — nothing new was placed, the room deepened. */}
+        {arrival && (
+          <div
+            role="status"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "var(--ff-space-3)",
+              width: "100%",
+              maxWidth: "320px",
+              padding: "12px 16px",
+              background: "var(--ff-surface)",
+              borderRadius: "var(--ff-radius-md)",
+              animation: "ffArrivalRise var(--ff-ease-garden) both",
+            }}
+          >
+            {!arrival.depthDetail && (
+              <svg
+                viewBox="0 0 48 48"
+                width="44"
+                height="44"
+                aria-hidden="true"
+                style={
+                  {
+                    flexShrink: 0,
+                    "--it-fill": arrival.colorway.fill,
+                    "--it-stroke": arrival.colorway.stroke,
+                  } as CSSProperties
+                }
+              >
+                <defs>
+                  <CafeItemDefs />
+                </defs>
+                <use href={`#${arrival.symbolId}`} width="48" height="48" />
+              </svg>
+            )}
+            <p
+              style={{
+                fontFamily: "var(--ff-font-display)",
+                fontStyle: "italic",
+                fontSize: "14px",
+                lineHeight: 1.45,
+                color: "var(--ff-ink)",
+                margin: 0,
+              }}
+            >
+              {arrivalLine(arrival)}
+            </p>
+          </div>
+        )}
+
         {/* Break suggestions */}
         <div
           style={{
@@ -380,6 +463,13 @@ function BreakContent() {
         @keyframes breathe {
           0%, 100% { transform: scale(1); opacity: 0.8; }
           50%       { transform: scale(1.33); opacity: 1; }
+        }
+        @keyframes ffArrivalRise {
+          from { opacity: 0; transform: translateY(8px); }
+          to   { opacity: 1; transform: translateY(0); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          [role="status"] { animation: none !important; }
         }
       `}</style>
     </main>
