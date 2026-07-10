@@ -1,6 +1,6 @@
 // Bump this on every release: the activate handler deletes all other caches,
 // so a new name forces every installed device to drop its stale shell cache.
-const CACHE_NAME = "ff-v2";
+const CACHE_NAME = "ff-v3";
 
 const SHELL_URLS = [
   "/",
