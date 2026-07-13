@@ -40,7 +40,11 @@ export default function ClosePage() {
 
   return (
     <main
+<<<<<<< HEAD
       className="ff-screen-enter ff-ritual-screen"
+=======
+      className="ff-screen-enter"
+>>>>>>> 0a3d8ed0d6126a35763bc9a5739af51ec48146e5
       aria-busy={!loaded}
       style={{
         minHeight: "100dvh",

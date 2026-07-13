@@ -319,7 +319,11 @@ function SessionContent() {
 
   return (
     <main
+<<<<<<< HEAD
       className="ff-screen-enter ff-ritual-screen ff-session-screen"
+=======
+      className="ff-screen-enter"
+>>>>>>> 0a3d8ed0d6126a35763bc9a5739af51ec48146e5
       style={{
         minHeight: "100dvh",
         display: "flex",
