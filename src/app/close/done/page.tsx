@@ -7,6 +7,7 @@ export default function RestWellPage() {
 
   return (
     <main
+      className="ff-ritual-screen"
       style={{
         minHeight: "100dvh",
         display: "flex",

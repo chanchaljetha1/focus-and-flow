@@ -272,7 +272,7 @@ export default function RhythmPage() {
 
   return (
     <main
-      className="ff-screen-enter"
+      className="ff-screen-enter ff-ritual-screen"
       style={{
         minHeight: "100dvh",
         display: "flex",
@@ -282,6 +282,7 @@ export default function RhythmPage() {
     >
       {/* Header */}
       <div
+        className="ff-rhythm-header"
         style={{
           padding: "var(--ff-space-4) var(--ff-space-6)",
           maxWidth: "480px",

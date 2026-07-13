@@ -40,7 +40,7 @@ export default function ClosePage() {
 
   return (
     <main
-      className="ff-screen-enter"
+      className="ff-screen-enter ff-ritual-screen"
       aria-busy={!loaded}
       style={{
         minHeight: "100dvh",
@@ -53,6 +53,11 @@ export default function ClosePage() {
         width: "100%",
       }}
     >
+      <div className="ff-editorial-rail ff-ritual-rail" aria-hidden="true">
+        <span>Close the day</span>
+        <span>A brief reflection</span>
+      </div>
+
       {/* Heading */}
       <div style={{ paddingTop: "var(--ff-space-12)", width: "100%", textAlign: "center" }}>
         <p

@@ -319,7 +319,7 @@ function SessionContent() {
 
   return (
     <main
-      className="ff-screen-enter"
+      className="ff-screen-enter ff-ritual-screen ff-session-screen"
       style={{
         minHeight: "100dvh",
         display: "flex",
@@ -332,6 +332,11 @@ function SessionContent() {
         overflow: "hidden",
       }}
     >
+      <div className="ff-editorial-rail ff-ritual-rail" aria-hidden="true">
+        <span>Focus session</span>
+        <span>{totalDuration} minutes</span>
+      </div>
+
       {/* Task name + session counter */}
       <div
         style={{
@@ -344,7 +349,7 @@ function SessionContent() {
       >
         <p
           style={{
-            fontFamily: "var(--ff-font-display)",
+            fontFamily: "var(--ff-font-body)",
             fontSize: "22px",
             fontWeight: 300,
             letterSpacing: "-0.02em",
@@ -391,6 +396,7 @@ function SessionContent() {
 
       {/* Focus glass + timer */}
       <div
+        className="ff-session-controls"
         style={{
           display: "flex",
           flexDirection: "column",

@@ -129,7 +129,7 @@ function BreakContent() {
 
   return (
     <main
-      className="ff-screen-enter"
+      className="ff-screen-enter ff-ritual-screen"
       style={{
         minHeight: "100dvh",
         display: "flex",
@@ -143,6 +143,11 @@ function BreakContent() {
         position: "relative",
       }}
     >
+      <div className="ff-editorial-rail ff-ritual-rail" aria-hidden="true">
+        <span>A quiet interval</span>
+        <span>No need to hurry</span>
+      </div>
+
       {/* First-session special moment — fades out after 2s */}
       {isFirstSession && (
         <p

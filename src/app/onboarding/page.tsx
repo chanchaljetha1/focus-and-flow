@@ -78,7 +78,7 @@ export default function OnboardingPage() {
 
   return (
     <main
-      className="ff-screen-enter"
+      className="ff-screen-enter ff-ritual-screen ff-onboarding-screen"
       style={{
         minHeight: "100dvh",
         display: "flex",
@@ -89,7 +89,13 @@ export default function OnboardingPage() {
         padding: "var(--ff-padding-screen)",
       }}
     >
+      <div className="ff-editorial-rail ff-ritual-rail" aria-hidden="true">
+        <span>A quieter way to begin</span>
+        <span>0{step} / 03</span>
+      </div>
+
       <div
+        className="ff-onboarding-frame"
         style={{
           maxWidth: "380px",
           width: "100%",

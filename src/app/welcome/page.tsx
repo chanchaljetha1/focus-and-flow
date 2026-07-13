@@ -1,9 +1,20 @@
 "use client";
 
+import Image from "next/image";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { getTimeOfDayImage } from "@/lib/atmosphere";
 
 export default function WelcomePage() {
   const router = useRouter();
+  const [welcomeImage, setWelcomeImage] = useState("/images/Morning.png");
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      setWelcomeImage(getTimeOfDayImage());
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
 
   function handleStart() {
     try {
@@ -15,66 +26,41 @@ export default function WelcomePage() {
   }
 
   return (
-    <main
-      className="ff-screen-enter"
-      style={{
-        minHeight: "100dvh",
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: "var(--ff-padding-screen)",
-        background: [
-          "radial-gradient(ellipse at 30% 20%, var(--ff-atmosphere-mist), transparent 55%)",
-          "radial-gradient(ellipse at 72% 78%, var(--ff-atmosphere-ocean), transparent 50%)",
-          "var(--ff-bg)",
-        ].join(", "),
-      }}
-    >
-      <div
-        style={{
-          maxWidth: "340px",
-          width: "100%",
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          gap: "var(--ff-space-12)",
-        }}
-      >
-        <h1
-          style={{
-            fontFamily: "var(--ff-font-display)",
-            fontSize: "48px",
-            fontWeight: 300,
-            letterSpacing: "-0.03em",
-            lineHeight: 1.15,
-            color: "var(--ff-ink)",
-            margin: 0,
-            textAlign: "center",
-          }}
-        >
-          Focus & Flow
+    <main className="ff-cinematic-screen ff-screen-enter">
+      <div className="ff-cinematic-media" aria-hidden="true">
+        <Image
+          className="ff-cinematic-image"
+          src={welcomeImage}
+          alt=""
+          fill
+          priority
+          sizes="100vw"
+        />
+      </div>
+      <div className="ff-cinematic-shade" aria-hidden="true" />
+
+      <div className="ff-cinematic-content">
+        <div className="ff-editorial-rail" aria-hidden="true">
+          <span>Focus / Flow</span>
+          <span>A calm daily ritual</span>
+        </div>
+
+        <h1 className="ff-welcome-title">
+          A quieter way
+          <br />
+          <i>to focus.</i>
         </h1>
+        <p className="ff-welcome-subtitle">
+          Three things that matter. One protected session. A day that can end
+          gently.
+        </p>
 
         <button
-          className="ff-primary-action"
+          className="ff-editorial-cta"
+          data-visible="true"
           onClick={handleStart}
-          style={{
-            width: "100%",
-            maxWidth: "280px",
-            padding: "13px 0",
-            background: "var(--ff-ocean-600)",
-            color: "var(--ff-white)",
-            border: "none",
-            borderRadius: "var(--ff-radius-pill)",
-            fontFamily: "var(--ff-font-body)",
-            fontSize: "14px",
-            fontWeight: 500,
-            letterSpacing: "0.01em",
-            cursor: "pointer",
-          }}
         >
-          Let&apos;s begin.
+          <span>Let&apos;s begin.</span>
         </button>
       </div>
     </main>

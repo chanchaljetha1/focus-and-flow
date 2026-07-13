@@ -41,7 +41,7 @@ export default function GardenPage() {
 
   return (
     <main
-      className="ff-screen-enter"
+      className="ff-screen-enter ff-ritual-screen"
       style={{
         minHeight: "100dvh",
         display: "flex",

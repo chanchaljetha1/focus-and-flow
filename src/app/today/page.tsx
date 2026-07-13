@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
+import { getTimeOfDayImage } from "@/lib/atmosphere";
 import { getTodayDay, getDay, saveDay, addSession, getSessionCountsByTaskId, Day, DayTask } from "@/lib/db";
 import { getSessionCount } from "@/lib/progressive";
 import { getTheme, setTheme, isSoundOn, setSoundOn, Theme } from "@/lib/settings";
@@ -42,14 +43,6 @@ function readSuspended(): SuspendedSession | null {
   } catch {
     return null;
   }
-}
-
-function getTimeOfDayImage(): string {
-  const h = new Date().getHours();
-  if (h >= 5 && h < 12) return "/images/Morning.png";
-  if (h >= 12 && h < 17) return "/images/afternoon.png";
-  if (h >= 17 && h < 21) return "/images/Evening.png";
-  return "/images/Night.png";
 }
 
 function dateKey(daysAgo = 0): string {
@@ -130,7 +123,7 @@ export default function TodayPage() {
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [sessionCount, setSessionCount] = useState(0);
   const [todayDate, setTodayDate] = useState("");
-  const [todayImage, setTodayImage] = useState("/images/today-header.png");
+  const [todayImage, setTodayImage] = useState("/images/Night.png");
   const [loaded, setLoaded] = useState(false);
   const [durationMin, setDurationMin] = useState(25);
   const [suspended, setSuspended] = useState<SuspendedSession | null>(null);
@@ -379,53 +372,45 @@ export default function TodayPage() {
 
   return (
     <main
-      className="ff-screen-enter"
+      className="ff-screen-enter ff-ritual-screen ff-today-shell"
       style={{
-        // Framed screen: a hairline border + soft layered shadow lift the
-        // whole surface off the page for a gentle 3D card effect.
-        minHeight: "calc(100dvh - 2 * var(--ff-space-3))",
+        minHeight: "100dvh",
         display: "flex",
         flexDirection: "column",
         padding: "var(--ff-padding-screen)",
         maxWidth: "480px",
-        margin: "var(--ff-space-3) auto",
-        width: "calc(100% - 2 * var(--ff-space-3))",
+        margin: "0 auto",
+        width: "100%",
         background: "var(--ff-bg)",
-        border: "1px solid var(--ff-ocean-100)",
-        borderRadius: "var(--ff-radius-lg)",
-        boxShadow:
-          "0 1px 2px var(--ff-shadow-soft), 0 8px 20px var(--ff-shadow-soft), 0 20px 44px var(--ff-shadow-soft)",
       }}
     >
       <TodayStyles />
-      {/* Heading */}
-      <h1
-        style={{
-          fontFamily: "var(--ff-font-display)",
-          fontSize: "22px",
-          fontWeight: 300,
-          letterSpacing: "-0.02em",
-          color: "var(--ff-ink)",
-          margin: "0 0 var(--ff-space-2) 0",
-        }}
-      >
-        Top three tasks for the day
-      </h1>
+      <header className="ff-today-hero">
+        <Image
+          src={todayImage}
+          alt=""
+          fill
+          priority
+          sizes="(max-width: 480px) 100vw, 480px"
+          className="ff-cinematic-image"
+        />
+        <div className="ff-editorial-rail" aria-hidden="true">
+          <span>Focus / Flow</span>
+          <span>Today&apos;s quiet work</span>
+        </div>
+        <div className="ff-today-hero-copy">
+          <p className="ff-today-kicker">Begin with what matters</p>
+          <h1 className="ff-today-title">
+            Make room for
+            <br />
+            <i>what matters.</i>
+          </h1>
+          <p className="ff-today-date">{todayLabel}</p>
+        </div>
+      </header>
 
-      {/* Date label */}
-      <p
-        style={{
-          fontFamily: "var(--ff-font-body)",
-          fontSize: "11px",
-          fontWeight: 500,
-          letterSpacing: "0.08em",
-          textTransform: "uppercase",
-          color: "var(--ff-ink-muted)",
-          margin: "0 0 var(--ff-space-6) 0",
-        }}
-      >
-        {todayLabel}
-      </p>
+      <div className="ff-section-rail">Your three</div>
+      <h2 className="ff-today-plan-title">What would feel meaningful today?</h2>
 
       {/* Task cards */}
       <div style={{ display: "flex", flexDirection: "column", gap: "var(--ff-gap-tasks)" }}>
@@ -458,15 +443,14 @@ export default function TodayPage() {
                 style={{
                   display: "flex",
                   alignItems: "center",
-                  // ~20% up from the shared card padding (16px 20px) + 52px height.
-                  padding: "20px 24px",
+                  padding: "var(--ff-padding-card)",
                   background: cardBg,
                   border: `0.5px solid ${cardBorder}`,
                   borderRadius: "var(--ff-radius-md)",
                   gap: "var(--ff-space-3)",
                   cursor: showGhost ? "pointer" : "text",
                   transition: "border-color var(--ff-ease-micro), background var(--ff-ease-micro)",
-                  minHeight: "62px",
+                  minHeight: "var(--ff-space-16)",
                   animationDelay: `${80 + i * 80}ms`,
                 }}
               >
@@ -660,42 +644,6 @@ export default function TodayPage() {
         </button>
       )}
 
-      {/* Today image — flex: 1 fills space between tasks and Start button */}
-      <div
-        style={{
-          position: "relative",
-          flex: 1,
-          width: "100%",
-          minHeight: "120px",
-          borderRadius: "var(--ff-radius-md)",
-          overflow: "hidden",
-          margin: "var(--ff-space-6) 0",
-        }}
-      >
-        <Image
-          src={todayImage}
-          alt=""
-          fill
-          priority
-          sizes="(max-width: 480px) calc(100vw - 64px), 432px"
-          className="ff-today-visual"
-          style={{
-            objectFit: "cover",
-            objectPosition: "center",
-          }}
-        />
-        {/* Light-mode fade — hidden in dark mode via CSS */}
-        <div
-          className="ff-today-image-fade"
-          style={{
-            position: "absolute",
-            inset: 0,
-            background: "linear-gradient(to bottom, var(--ff-bg) 0%, transparent 45%)",
-            pointerEvents: "none",
-          }}
-        />
-      </div>
-
       {/* All-tasks-complete message — a single rotating line where a nudge
           would sit. Completed cards stay visible above; nothing collapses. */}
       {allTasksComplete && (
@@ -717,6 +665,7 @@ export default function TodayPage() {
 
       {/* Duration selector */}
       <div
+        className="ff-today-actions"
         style={{
           display: "flex",
           gap: "var(--ff-space-2)",
@@ -1039,11 +988,6 @@ function TodayStyles() {
       .ff-task-card {
         animation: ffTaskCardIn var(--ff-ease-lift) both;
       }
-      .ff-today-visual {
-        animation: ffTodayImageBreathe 10s ease-in-out infinite alternate;
-        transform-origin: center;
-        will-change: transform;
-      }
       /* A small settle when the circle fills. */
       @keyframes ffCheckPop {
         0%   { transform: scale(0.85); }
@@ -1054,17 +998,9 @@ function TodayStyles() {
         from { opacity: 0; transform: translateY(10px); }
         to   { opacity: 1; transform: translateY(0); }
       }
-      @keyframes ffTodayImageBreathe {
-        from { transform: scale(1); }
-        to   { transform: scale(1.025); }
-      }
       .ff-check-pop {
         animation: ffCheckPop 300ms ease-out;
       }
-      @media (prefers-color-scheme: dark) {
-        .ff-today-image-fade { opacity: 0; }
-      }
-      [data-theme="dark"] .ff-today-image-fade { opacity: 0; }
     `}</style>
   );
 }
