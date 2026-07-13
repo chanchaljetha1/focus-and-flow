@@ -26,7 +26,6 @@ export default function WelcomePage() {
   }
 
   return (
-<<<<<<< HEAD
     <main className="ff-cinematic-screen ff-screen-enter">
       <div className="ff-cinematic-media" aria-hidden="true">
         <Image
@@ -50,47 +49,6 @@ export default function WelcomePage() {
           A quieter way
           <br />
           <i>to focus.</i>
-=======
-    <main
-      className="ff-screen-enter"
-      style={{
-        minHeight: "100dvh",
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: "var(--ff-padding-screen)",
-        background: [
-          "radial-gradient(ellipse at 30% 20%, var(--ff-atmosphere-mist), transparent 55%)",
-          "radial-gradient(ellipse at 72% 78%, var(--ff-atmosphere-ocean), transparent 50%)",
-          "var(--ff-bg)",
-        ].join(", "),
-      }}
-    >
-      <div
-        style={{
-          maxWidth: "340px",
-          width: "100%",
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          gap: "var(--ff-space-12)",
-        }}
-      >
-        <h1
-          style={{
-            fontFamily: "var(--ff-font-display)",
-            fontSize: "48px",
-            fontWeight: 300,
-            letterSpacing: "-0.03em",
-            lineHeight: 1.15,
-            color: "var(--ff-ink)",
-            margin: 0,
-            textAlign: "center",
-          }}
-        >
-          Focus & Flow
->>>>>>> 0a3d8ed0d6126a35763bc9a5739af51ec48146e5
         </h1>
         <p className="ff-welcome-subtitle">
           Three things that matter. One protected session. A day that can end
@@ -98,19 +56,11 @@ export default function WelcomePage() {
         </p>
 
         <button
-<<<<<<< HEAD
           className="ff-editorial-cta"
           data-visible="true"
-=======
-          className="ff-primary-action"
->>>>>>> 0a3d8ed0d6126a35763bc9a5739af51ec48146e5
           onClick={handleStart}
         >
-<<<<<<< HEAD
           <span>Let&apos;s begin.</span>
-=======
-          Let&apos;s begin.
->>>>>>> 0a3d8ed0d6126a35763bc9a5739af51ec48146e5
         </button>
       </div>
     </main>

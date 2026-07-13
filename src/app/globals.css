@@ -103,7 +103,6 @@
   --ff-atmosphere-ocean: rgba(91, 170, 180, 0.09);
   --ff-shadow-soft: rgba(11, 40, 48, 0.08);
   --ff-shadow-popover: rgba(0, 0, 0, 0.12);
-<<<<<<< HEAD
 
   /* Editorial atmosphere — cinematic imagery, hairline rails, and quiet
      metadata. These stay tokenized so image-led screens remain coherent in
@@ -117,8 +116,6 @@
   --ff-ritual-line:           rgba(22, 69, 80, 0.18);
   --ff-ritual-grid:           rgba(22, 69, 80, 0.05);
   --ff-panel-glass:           rgba(255, 255, 255, 0.72);
-=======
->>>>>>> 0a3d8ed0d6126a35763bc9a5739af51ec48146e5
 
   /* Spacing Scale (4px grid) */
   --ff-space-1:  4px;
@@ -210,12 +207,9 @@
     --ff-coffee-deep:        #8A5E3B;
     --ff-shadow-soft:        rgba(0, 0, 0, 0.24);
     --ff-shadow-popover:     rgba(0, 0, 0, 0.32);
-<<<<<<< HEAD
     --ff-ritual-line:        rgba(168, 213, 219, 0.16);
     --ff-ritual-grid:        rgba(168, 213, 219, 0.035);
     --ff-panel-glass:        rgba(19, 34, 32, 0.78);
-=======
->>>>>>> 0a3d8ed0d6126a35763bc9a5739af51ec48146e5
   }
 }
 
@@ -270,12 +264,9 @@
   --ff-coffee-deep:        #8A5E3B;
   --ff-shadow-soft:        rgba(0, 0, 0, 0.24);
   --ff-shadow-popover:     rgba(0, 0, 0, 0.32);
-<<<<<<< HEAD
   --ff-ritual-line:        rgba(168, 213, 219, 0.16);
   --ff-ritual-grid:        rgba(168, 213, 219, 0.035);
   --ff-panel-glass:        rgba(19, 34, 32, 0.78);
-=======
->>>>>>> 0a3d8ed0d6126a35763bc9a5739af51ec48146e5
 }
 
 /* Light mode — manual override (wins over media query) */
@@ -399,7 +390,6 @@ button {
   box-shadow: 0 5px 14px color-mix(in srgb, var(--ff-ocean-600) 16%, transparent);
 }
 
-<<<<<<< HEAD
 /* Cinematic entry screens -------------------------------------------------- */
 
 .ff-cinematic-screen {
@@ -778,8 +768,6 @@ button {
   to   { transform: scale(1.07) translate3d(-0.6%, -0.4%, 0); }
 }
 
-=======
->>>>>>> 0a3d8ed0d6126a35763bc9a5739af51ec48146e5
 @keyframes ffScreenEnter {
   from { opacity: 0; transform: translateY(10px); }
   to   { opacity: 1; transform: translateY(0); }
