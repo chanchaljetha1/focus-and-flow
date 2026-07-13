@@ -75,13 +75,14 @@ function BreakContent() {
   }, []);
 
   useEffect(() => {
-    setSessionCount(getSessionCount());
+    const frame = requestAnimationFrame(() => setSessionCount(getSessionCount()));
 
     intervalRef.current = setInterval(() => {
       setBreakSeconds((s) => s + 1);
     }, 1000);
 
     return () => {
+      cancelAnimationFrame(frame);
       if (intervalRef.current) clearInterval(intervalRef.current);
     };
   }, []);
@@ -128,6 +129,7 @@ function BreakContent() {
 
   return (
     <main
+      className="ff-screen-enter"
       style={{
         minHeight: "100dvh",
         display: "flex",
@@ -220,9 +222,17 @@ function BreakContent() {
                   flex: 1,
                   padding: "12px 16px",
                   borderRadius: "var(--ff-radius-pill)",
-                  background: isShort ? "var(--ff-ocean-200)" : "var(--ff-ocean-600)",
-                  color: isShort ? "var(--ff-ocean-800)" : "#FFFFFF",
-                  border: "none",
+                  background: isSelected
+                    ? isShort
+                      ? "var(--ff-ocean-200)"
+                      : "var(--ff-ocean-600)"
+                    : "transparent",
+                  color: isSelected
+                    ? isShort
+                      ? "var(--ff-ocean-800)"
+                      : "var(--ff-white)"
+                    : "var(--ff-ink-muted)",
+                  border: `1px solid ${isSelected ? "var(--ff-ocean-400)" : "var(--ff-ocean-100)"}`,
                   fontFamily: "var(--ff-font-body)",
                   fontSize: "14px",
                   fontWeight: 500,
@@ -232,7 +242,7 @@ function BreakContent() {
                   boxShadow: isSelected
                     ? "0 0 0 2px var(--ff-bg), 0 0 0 4px var(--ff-ocean-400)"
                     : "none",
-                  transition: "box-shadow var(--ff-ease-micro)",
+                  transition: "background var(--ff-ease-micro), color var(--ff-ease-micro), border-color var(--ff-ease-micro), box-shadow var(--ff-ease-micro), transform var(--ff-ease-micro)",
                 }}
               >
                 {option}
@@ -257,15 +267,9 @@ function BreakContent() {
 
         {/* Breathing animation — design/timing unchanged, only repositioned
             below the break-length buttons. */}
-        <div
-          style={{
-            width: "60px",
-            height: "60px",
-            borderRadius: "50%",
-            background: "var(--ff-ocean-200)",
-            animation: "breathe 4s ease-in-out infinite",
-          }}
-        />
+        <div className="ff-breathe-visual" aria-hidden="true">
+          <span />
+        </div>
 
         {/* Arrival Card (§5.1) — what this session added to the café. Gentle
             rise + fade over the garden ease; coexists with the breathing
@@ -400,6 +404,7 @@ function BreakContent() {
             color: "var(--ff-ink)",
             margin: 0,
             letterSpacing: "-0.02em",
+            fontVariantNumeric: "tabular-nums",
           }}
         >
           {formatBreakTime(breakSeconds)}
@@ -460,9 +465,44 @@ function BreakContent() {
       </div>
 
       <style>{`
+        .ff-breathe-visual {
+          position: relative;
+          width: 80px;
+          height: 80px;
+          display: grid;
+          place-items: center;
+        }
+        .ff-breathe-visual::before,
+        .ff-breathe-visual::after,
+        .ff-breathe-visual span {
+          content: "";
+          position: absolute;
+          border-radius: 50%;
+        }
+        .ff-breathe-visual::before {
+          inset: 4px;
+          border: 1px solid var(--ff-ocean-200);
+          animation: breatheHalo 4s ease-in-out infinite;
+        }
+        .ff-breathe-visual::after {
+          inset: 12px;
+          background: color-mix(in srgb, var(--ff-ocean-200) 32%, transparent);
+          animation: breatheHalo 4s ease-in-out 300ms infinite;
+        }
+        .ff-breathe-visual span {
+          width: 56px;
+          height: 56px;
+          background: var(--ff-ocean-200);
+          box-shadow: 0 0 24px color-mix(in srgb, var(--ff-ocean-400) 18%, transparent);
+          animation: breathe 4s ease-in-out infinite;
+        }
         @keyframes breathe {
-          0%, 100% { transform: scale(1); opacity: 0.8; }
-          50%       { transform: scale(1.33); opacity: 1; }
+          0%, 100% { transform: scale(0.9); opacity: 0.78; }
+          50%       { transform: scale(1.18); opacity: 1; }
+        }
+        @keyframes breatheHalo {
+          0%, 100% { transform: scale(0.82); opacity: 0.22; }
+          50%       { transform: scale(1.08); opacity: 0.72; }
         }
         @keyframes ffArrivalRise {
           from { opacity: 0; transform: translateY(8px); }

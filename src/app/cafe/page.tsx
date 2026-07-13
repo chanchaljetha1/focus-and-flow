@@ -135,19 +135,22 @@ function CafeCorner() {
     backTimer.current = setTimeout(() => setBackVisible(false), 3000);
   }, []);
   useEffect(() => {
-    wakeBack();
+    backTimer.current = setTimeout(() => setBackVisible(false), 3000);
     return () => {
       if (backTimer.current) clearTimeout(backTimer.current);
     };
-  }, [wakeBack]);
+  }, []);
 
   // ── Vertical pan with rubber-band limits. panY is applied to the scene group.
   const [panY, setPanY] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
   const drag = useRef<{ startY: number; startPan: number; active: boolean }>({
     startY: 0,
     startPan: 0,
     active: false,
   });
+  const panFrame = useRef<number | null>(null);
+  const pendingPan = useRef(0);
   // Bounded peek range for the vertical pan. The scene is shown contained (whole
   // corner visible, "needs no panning to feel complete", §3); this small range
   // lets the drag gesture exist and rubber-band. The real overscan is set once
@@ -164,19 +167,30 @@ function CafeCorner() {
 
   const onPointerDown = (e: ReactPointerEvent) => {
     drag.current = { startY: e.clientY, startPan: panY, active: true };
-    (e.target as Element).setPointerCapture?.(e.pointerId);
+    setIsDragging(true);
+    (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
     wakeBack();
   };
   const onPointerMove = (e: ReactPointerEvent) => {
     if (!drag.current.active) return;
     const dy = e.clientY - drag.current.startY;
-    setPanY(rubber(drag.current.startPan + dy));
+    pendingPan.current = rubber(drag.current.startPan + dy);
+    if (panFrame.current !== null) return;
+    panFrame.current = requestAnimationFrame(() => {
+      setPanY(pendingPan.current);
+      panFrame.current = null;
+    });
   };
   const onPointerUp = () => {
     drag.current.active = false;
+    setIsDragging(false);
     // Spring back inside the range.
     setPanY((p) => Math.max(-PAN_RANGE, Math.min(PAN_RANGE, p)));
   };
+
+  useEffect(() => () => {
+    if (panFrame.current !== null) cancelAnimationFrame(panFrame.current);
+  }, []);
 
   const items = useMemo<PlacedItem[]>(() => {
     if (devFill) return devFillItems();
@@ -207,6 +221,7 @@ function CafeCorner() {
 
   return (
     <main
+      className="ff-screen-enter"
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
@@ -217,7 +232,7 @@ function CafeCorner() {
         overflow: "hidden",
         background: "var(--ff-cafe-bg)",
         touchAction: "none",
-        cursor: drag.current.active ? "grabbing" : "grab",
+        cursor: isDragging ? "grabbing" : "grab",
       }}
     >
       {/* The whole corner is shown contained (no side-cropping); the letterbox
@@ -229,7 +244,7 @@ function CafeCorner() {
           position: "absolute",
           inset: 0,
           transform: `translateY(${panY}px)`,
-          transition: drag.current.active ? "none" : "transform 320ms cubic-bezier(0.22,1,0.36,1)",
+          transition: isDragging ? "none" : "transform 320ms cubic-bezier(0.22,1,0.36,1)",
           willChange: "transform",
         }}
       >
@@ -267,8 +282,8 @@ function CafeCorner() {
               <stop offset="100%" stopColor="var(--ff-cafe-window-sky-lo)" />
             </linearGradient>
             <linearGradient id="cafe-pane-light" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.26" />
-              <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+              <stop offset="0%" stopColor="var(--ff-white)" stopOpacity="0.26" />
+              <stop offset="100%" stopColor="var(--ff-white)" stopOpacity="0" />
             </linearGradient>
             <linearGradient id="cafe-counter-form" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="var(--ff-wood-walnut)" stopOpacity="0" />
@@ -391,8 +406,8 @@ function CafeCorner() {
           position: "absolute",
           top: "calc(env(safe-area-inset-top, 0px) + 12px)",
           left: "calc(env(safe-area-inset-left, 0px) + 12px)",
-          width: 40,
-          height: 40,
+          width: 44,
+          height: 44,
           borderRadius: "var(--ff-radius-pill)",
           border: "none",
           background: "color-mix(in srgb, var(--ff-surface) 60%, transparent)",
@@ -461,6 +476,7 @@ function CafeCorner() {
             fontFamily: "var(--ff-font-body)",
             fontSize: 12,
             cursor: "pointer",
+            minHeight: 44,
           }}
         >
           {devFill ? "Showing all slots" : "Fill all slots"}

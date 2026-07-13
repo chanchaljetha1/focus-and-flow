@@ -39,7 +39,7 @@ export default function IdbBanner() {
           margin: 0,
         }}
       >
-        Local storage isn't available in private browsing. Your sessions won't be saved.
+        Local storage isn’t available in private browsing. Your sessions won’t be saved.
       </p>
       <button
         onClick={() => setShow(false)}

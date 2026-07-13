@@ -12,7 +12,8 @@ export default function PwaInit() {
     if ("serviceWorker" in navigator) {
       if (process.env.NODE_ENV === "production") {
         navigator.serviceWorker
-          .register("/sw.js")
+          .register("/sw.js", { updateViaCache: "none" })
+          .then((registration) => registration.update())
           .catch(() => {
             // SW registration failed — app still works, just no offline support
           });
@@ -25,12 +26,13 @@ export default function PwaInit() {
     }
 
     // Offline detection
-    setOffline(!navigator.onLine);
+    const frame = requestAnimationFrame(() => setOffline(!navigator.onLine));
     const handleOffline = () => setOffline(true);
     const handleOnline = () => setOffline(false);
     window.addEventListener("offline", handleOffline);
     window.addEventListener("online", handleOnline);
     return () => {
+      cancelAnimationFrame(frame);
       window.removeEventListener("offline", handleOffline);
       window.removeEventListener("online", handleOnline);
     };

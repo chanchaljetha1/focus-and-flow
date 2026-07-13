@@ -83,6 +83,15 @@
   --ff-cafe-glow-lamp:     0;
   --ff-cafe-dim:           0;
 
+  /* Focus ritual illustration colours. Components reference these tokens so
+     the coffee motion stays legible in both themes. */
+  --ff-coffee-body:      #7A5334;
+  --ff-coffee-deep:      #5B3416;
+  --ff-coffee-highlight: #E8D4B0;
+  --ff-coffee-foam:      #EDE0C8;
+  --ff-coffee-milk:      #F4ECDC;
+  --ff-coffee-straw:     #C9A45C;
+
   /* Light mode color tokens (default) */
   --ff-bg:        #E6F4F1; /* light teal-green wash */
   --ff-surface:   #FFFFFF;
@@ -90,6 +99,10 @@
   --ff-ink-soft:  #3D5452;
   --ff-ink-muted: #6B8280;
   --ff-white:     #FFFFFF;
+  --ff-atmosphere-mist:  rgba(108, 184, 166, 0.13);
+  --ff-atmosphere-ocean: rgba(91, 170, 180, 0.09);
+  --ff-shadow-soft: rgba(11, 40, 48, 0.08);
+  --ff-shadow-popover: rgba(0, 0, 0, 0.12);
 
   /* Spacing Scale (4px grid) */
   --ff-space-1:  4px;
@@ -103,7 +116,11 @@
 
   /* Component-specific Spacing */
   --ff-padding-card:   16px 20px;
-  --ff-padding-screen: 24px 20px;
+  --ff-padding-screen:
+    max(24px, env(safe-area-inset-top))
+    max(20px, env(safe-area-inset-right))
+    max(24px, env(safe-area-inset-bottom))
+    max(20px, env(safe-area-inset-left));
   --ff-gap-tasks:      8px;
   --ff-gap-sections:   32px;
 
@@ -121,6 +138,7 @@
   --ff-ease-garden:   1500ms ease-in-out;
   --ff-ease-sway:     8000ms ease-in-out infinite;
   --ff-ease-fade:     400ms ease;
+  --ff-ease-lift:     520ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Dark mode — system preference */
@@ -172,6 +190,10 @@
     --ff-cafe-glow-day:      0;
     --ff-cafe-glow-lamp:     0.75;
     --ff-cafe-dim:           0.2;
+    --ff-coffee-body:        #B77B4D;
+    --ff-coffee-deep:        #8A5E3B;
+    --ff-shadow-soft:        rgba(0, 0, 0, 0.24);
+    --ff-shadow-popover:     rgba(0, 0, 0, 0.32);
   }
 }
 
@@ -222,6 +244,10 @@
   --ff-cafe-glow-day:      0;
   --ff-cafe-glow-lamp:     0.75;
   --ff-cafe-dim:           0.2;
+  --ff-coffee-body:        #B77B4D;
+  --ff-coffee-deep:        #8A5E3B;
+  --ff-shadow-soft:        rgba(0, 0, 0, 0.24);
+  --ff-shadow-popover:     rgba(0, 0, 0, 0.32);
 }
 
 /* Light mode — manual override (wins over media query) */
@@ -285,11 +311,66 @@ body {
 }
 
 body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
   background: var(--ff-bg);
   color: var(--ff-ink);
   font-family: var(--ff-font-body);
+  overflow-x: hidden;
+  overscroll-behavior-y: none;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+main {
+  min-width: 0;
+  min-height: 100vh;
+}
+
+@supports (min-height: 100dvh) {
+  body,
+  main {
+    min-height: 100dvh;
+  }
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  touch-action: manipulation;
+}
+
+.ff-screen-enter {
+  animation: ffScreenEnter var(--ff-ease-lift) both;
+}
+
+.ff-primary-action {
+  box-shadow: 0 10px 26px color-mix(in srgb, var(--ff-ocean-600) 22%, transparent);
+  transition:
+    transform var(--ff-ease-micro),
+    box-shadow var(--ff-ease-micro),
+    background var(--ff-ease-micro);
+}
+
+.ff-primary-action:active {
+  transform: scale(0.985);
+  box-shadow: 0 5px 14px color-mix(in srgb, var(--ff-ocean-600) 16%, transparent);
+}
+
+@keyframes ffScreenEnter {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
 
 /* Placeholder text */
@@ -313,5 +394,16 @@ body {
 @keyframes gardenSway {
   0%, 100% { transform: translateX(-2px); }
   50%       { transform: translateX(2px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
 }
 /* end */
