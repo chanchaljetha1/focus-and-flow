@@ -40,12 +40,16 @@ export default function OnboardingPage() {
     setTimeout(() => {
       setStep(next);
       setFading(false);
-    }, 160);
+    }, 240);
   }
 
   function handleStep2Continue() {
     if (selectedTime) {
-      localStorage.setItem("ff_preferred_time", selectedTime);
+      try {
+        localStorage.setItem("ff_preferred_time", selectedTime);
+      } catch {
+        // Preference storage is optional; the flow should keep moving.
+      }
     }
     advanceTo(3);
   }
@@ -55,17 +59,26 @@ export default function OnboardingPage() {
     if (!name || saving) return;
     setSaving(true);
 
-    const day = await getTodayDay();
-    const taskId = crypto.randomUUID();
-    day.tasks = [{ id: taskId, name, sessionCount: 0 }, ...day.tasks.slice(0, 2)];
-    await saveDay(day);
+    try {
+      const day = await getTodayDay();
+      const taskId = crypto.randomUUID();
+      day.tasks = [{ id: taskId, name, sessionCount: 0 }, ...day.tasks.slice(0, 2)];
+      await saveDay(day);
+    } catch {
+      // The user can still enter the app when IndexedDB is unavailable.
+    }
 
-    localStorage.setItem("ff_onboarded", "1");
+    try {
+      localStorage.setItem("ff_onboarded", "1");
+    } catch {
+      // The app remains available for the current visit.
+    }
     router.replace("/today");
   }
 
   return (
     <main
+      className="ff-screen-enter"
       style={{
         minHeight: "100dvh",
         display: "flex",
@@ -81,7 +94,8 @@ export default function OnboardingPage() {
           maxWidth: "380px",
           width: "100%",
           opacity: fading ? 0 : 1,
-          transition: "opacity 160ms ease-in-out",
+          transform: fading ? "translateY(6px)" : "translateY(0)",
+          transition: "opacity var(--ff-ease-micro), transform var(--ff-ease-lift)",
         }}
       >
         {step === 1 && (
@@ -164,6 +178,7 @@ function Step1({
       </div>
 
       <button
+        className="ff-primary-action"
         onClick={onContinue}
         disabled={selected === null}
         style={{
@@ -244,6 +259,7 @@ function Step2({
       </div>
 
       <button
+        className="ff-primary-action"
         onClick={onContinue}
         disabled={selected === null}
         style={{
@@ -316,6 +332,7 @@ function Step3({
       />
 
       <button
+        className="ff-primary-action"
         onClick={onStart}
         disabled={!value.trim() || saving}
         style={{

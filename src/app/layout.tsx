@@ -19,7 +19,14 @@ const dmSans = DM_Sans({
   display: "swap",
 });
 
+const metadataBase = new URL(
+  process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : "http://localhost:3000"
+);
+
 export const metadata: Metadata = {
+  metadataBase,
   title: "Focus & Flow",
   description: "A calm daily focus ritual. Three tasks. One session at a time.",
   manifest: "/manifest.json",
@@ -37,7 +44,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#2E7D8A",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#2E7D8A" },
+    { media: "(prefers-color-scheme: dark)", color: "#0B1E1C" },
+  ],
   width: "device-width",
   initialScale: 1,
   minimumScale: 1,
@@ -61,7 +71,7 @@ export default function RootLayout({
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{var t=localStorage.getItem("ff_theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t)}else if(t!=="system"){document.documentElement.setAttribute("data-theme","dark")}}catch(e){}`,
+            __html: `try{var t=localStorage.getItem("ff_theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t)}}catch(e){}`,
           }}
         />
       </head>

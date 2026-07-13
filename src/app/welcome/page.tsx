@@ -6,12 +6,17 @@ export default function WelcomePage() {
   const router = useRouter();
 
   function handleStart() {
-    localStorage.setItem("ff_welcomed", "1");
+    try {
+      localStorage.setItem("ff_welcomed", "1");
+    } catch {
+      // Onboarding remains usable even when browser storage is unavailable.
+    }
     router.push("/onboarding");
   }
 
   return (
     <main
+      className="ff-screen-enter"
       style={{
         minHeight: "100dvh",
         display: "flex",
@@ -20,8 +25,8 @@ export default function WelcomePage() {
         justifyContent: "center",
         padding: "var(--ff-padding-screen)",
         background: [
-          "radial-gradient(ellipse at 30% 20%, rgba(108, 184, 166, 0.13), transparent 55%)",
-          "radial-gradient(ellipse at 72% 78%, rgba(91, 170, 180, 0.09), transparent 50%)",
+          "radial-gradient(ellipse at 30% 20%, var(--ff-atmosphere-mist), transparent 55%)",
+          "radial-gradient(ellipse at 72% 78%, var(--ff-atmosphere-ocean), transparent 50%)",
           "var(--ff-bg)",
         ].join(", "),
       }}
@@ -52,6 +57,7 @@ export default function WelcomePage() {
         </h1>
 
         <button
+          className="ff-primary-action"
           onClick={handleStart}
           style={{
             width: "100%",

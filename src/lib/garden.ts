@@ -11,12 +11,12 @@ export interface ToneConfig {
 }
 
 export const FLOWER_TONES: ToneConfig[] = [
-  { name: "ocean",    gradTop: "#D6ECEF", gradBottom: "#5BAAB4", outline: "#2E7D8A",  outline400: "#5BAAB4" },
-  { name: "mist",     gradTop: "#F4F8F6", gradBottom: "#B0D9CC", outline: "#3A8B7A",  outline400: "#6BB8A6" },
-  { name: "sage",     gradTop: "#EAECE8", gradBottom: "#9BA59A", outline: "#6B8280",  outline400: "#9BA59A" },
-  { name: "blush",    gradTop: "#F6E4E6", gradBottom: "#D98FA0", outline: "#B85F73",  outline400: "#D98FA0" },
-  { name: "cream",    gradTop: "#FBF6EC", gradBottom: "#E8D9B8", outline: "#C9B383",  outline400: "#E8D9B8" },
-  { name: "lavender", gradTop: "#ECE6F4", gradBottom: "#B6A4D1", outline: "#8B76AD",  outline400: "#B6A4D1" },
+  { name: "ocean", gradTop: "var(--ff-ocean-100)", gradBottom: "var(--ff-ocean-400)", outline: "var(--ff-ocean-600)", outline400: "var(--ff-ocean-400)" },
+  { name: "mist", gradTop: "var(--ff-mist-50)", gradBottom: "var(--ff-mist-200)", outline: "var(--ff-mist-600)", outline400: "var(--ff-mist-400)" },
+  { name: "sage", gradTop: "var(--ff-stone-100)", gradBottom: "var(--ff-stone-400)", outline: "var(--ff-stone-600)", outline400: "var(--ff-stone-400)" },
+  { name: "blush", gradTop: "var(--ff-bloom-blush-100)", gradBottom: "var(--ff-bloom-blush-400)", outline: "var(--ff-bloom-blush-600)", outline400: "var(--ff-bloom-blush-400)" },
+  { name: "cream", gradTop: "var(--ff-bloom-cream-100)", gradBottom: "var(--ff-bloom-cream-400)", outline: "var(--ff-bloom-cream-600)", outline400: "var(--ff-bloom-cream-400)" },
+  { name: "lavender", gradTop: "var(--ff-bloom-lavender-100)", gradBottom: "var(--ff-bloom-lavender-400)", outline: "var(--ff-bloom-lavender-600)", outline400: "var(--ff-bloom-lavender-400)" },
 ];
 
 export interface FlowerSlot {
@@ -100,7 +100,7 @@ function generateFlowerSlots(seed: number): FlowerSlot[] {
 
 function generateGrassSlots(seed: number): GrassSlot[] {
   const rnd = mulberry32(seed + 1);
-  const tones = ["#3A8B7A", "#5BAAB4", "#6B8280"];
+  const tones = ["var(--ff-mist-600)", "var(--ff-ocean-400)", "var(--ff-stone-600)"];
   return Array.from({ length: 60 }, (_, i) => ({
     x: 8 + 664 * ((i + rnd() * 0.8) / 60),
     y: 270 + rnd() * 70,

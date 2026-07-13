@@ -1,133 +1,54 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { getOpeningMessage, getButtonLabel } from "@/lib/messages";
-import { getSharedAudioCtx } from "@/lib/audio";
 
-function playKeyClick(ctx: AudioContext, isSpace: boolean) {
-  if (ctx.state !== "running") return;
-
-  const bufferSize = Math.floor(ctx.sampleRate * 0.016);
-  const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < bufferSize; i++) {
-    data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
-  }
-
-  const source = ctx.createBufferSource();
-  source.buffer = buffer;
-
-  const filter = ctx.createBiquadFilter();
-  filter.type = "bandpass";
-  filter.frequency.value = 900 + Math.random() * 500;
-  filter.Q.value = 1.2;
-
-  const gain = ctx.createGain();
-  gain.gain.setValueAtTime(isSpace ? 0.03 : 0.08, ctx.currentTime);
-  gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.016);
-
-  source.connect(filter);
-  filter.connect(gain);
-  gain.connect(ctx.destination);
-  source.start();
-}
+const IMMEDIATE_MESSAGE = "Take a breath. You only need to begin.";
 
 export default function OpeningScreen() {
   const router = useRouter();
+  const [message, setMessage] = useState(IMMEDIATE_MESSAGE);
   const buttonLabel = getButtonLabel();
 
-  const [displayedText, setDisplayedText] = useState("");
-  const [showCursor, setShowCursor] = useState(false);
-  const [showButton, setShowButton] = useState(false);
-  const [showTapGate, setShowTapGate] = useState(false);
-
-  const audioCtxRef = useRef<AudioContext | null>(null);
-
   useEffect(() => {
-    if (!localStorage.getItem("ff_onboarded")) {
-      router.replace(
-        localStorage.getItem("ff_welcomed") ? "/onboarding" : "/welcome"
-      );
+    try {
+      if (!localStorage.getItem("ff_onboarded")) {
+        router.replace(
+          localStorage.getItem("ff_welcomed") ? "/onboarding" : "/welcome"
+        );
+        return;
+      }
+    } catch {
+      router.replace("/welcome");
       return;
     }
 
-    try {
-      audioCtxRef.current = getSharedAudioCtx();
-    } catch { /* no audio — animation continues silently */ }
+    let cancelled = false;
 
-    function startTyping() {
-      getOpeningMessage().then((msg) => {
-        setShowCursor(true);
-        let i = 0;
+    getOpeningMessage().then((nextMessage) => {
+      if (!cancelled) setMessage(nextMessage);
+    });
 
-        const typeNext = () => {
-          if (i >= msg.length) {
-            setTimeout(() => {
-              setShowCursor(false);
-              setTimeout(() => setShowButton(true), 150);
-            }, 500);
-            return;
-          }
-
-          const char = msg[i];
-          i++;
-          setDisplayedText(msg.slice(0, i));
-
-          if (audioCtxRef.current) {
-            playKeyClick(audioCtxRef.current, char === " ");
-          }
-
-          const isPunct = ".,:;!?".includes(char);
-          const delay = isPunct ? 320 : char === " " ? 140 : 90 + Math.random() * 30;
-          setTimeout(typeNext, delay);
-        };
-
-        setTimeout(typeNext, 250);
-      });
-    }
-
-    const ctx = audioCtxRef.current;
-    if (!ctx || ctx.state === "running") {
-      // Return visit or no audio — start immediately
-      startTyping();
-    } else {
-      // First visit — ctx is suspended, show tap gate
-      setShowTapGate(true);
-
-      const resume = () => {
-        document.removeEventListener("pointerdown", resume);
-        document.removeEventListener("keydown", resume);
-        // Advance the UI synchronously — never wait on audio. On iOS Safari
-        // ctx.resume() can hang without resolving or rejecting, which would
-        // otherwise freeze the screen on the tap gate. Audio is best-effort.
-        setShowTapGate(false);
-        startTyping();
-        ctx.resume().catch(() => { /* audio stays silent — UI already moved on */ });
-      };
-      document.addEventListener("pointerdown", resume);
-      document.addEventListener("keydown", resume);
-
-      return () => {
-        document.removeEventListener("pointerdown", resume);
-        document.removeEventListener("keydown", resume);
-      };
-    }
+    return () => {
+      cancelled = true;
+    };
   }, [router]);
 
   return (
     <main
+      className="ff-screen-enter"
       style={{
         minHeight: "100dvh",
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
         justifyContent: "center",
-        touchAction: "manipulation",
         padding: "var(--ff-padding-screen)",
         background: [
-          "radial-gradient(ellipse at 30% 20%, rgba(108, 184, 166, 0.13), transparent 55%)",
-          "radial-gradient(ellipse at 72% 78%, rgba(91, 170, 180, 0.09), transparent 50%)",
+          "radial-gradient(ellipse at 30% 20%, var(--ff-atmosphere-mist), transparent 55%)",
+          "radial-gradient(ellipse at 72% 78%, var(--ff-atmosphere-ocean), transparent 50%)",
           "var(--ff-bg)",
         ].join(", "),
       }}
@@ -139,11 +60,15 @@ export default function OpeningScreen() {
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
-          gap: "var(--ff-space-12)",
+          gap: "var(--ff-space-8)",
         }}
       >
-        {/* Message — types in character by character */}
+        <div className="ff-opening-breath" aria-hidden="true">
+          <span />
+        </div>
+
         <p
+          aria-live="polite"
           style={{
             fontFamily: "var(--ff-font-display)",
             fontSize: "28px",
@@ -153,49 +78,20 @@ export default function OpeningScreen() {
             color: "var(--ff-ink)",
             textAlign: "center",
             margin: 0,
-            minHeight: "3em",
+            minHeight: "4.1em",
+            textWrap: "balance",
           }}
         >
-          {displayedText}
-          {showCursor && (
-            <span
-              style={{
-                display: "inline-block",
-                width: "2px",
-                height: "1em",
-                background: "var(--ff-ocean-400)",
-                marginLeft: "3px",
-                verticalAlign: "middle",
-                borderRadius: "1px",
-                animation: "ff-cursor-blink 0.65s step-end infinite",
-              }}
-            />
-          )}
+          {message}
         </p>
 
-        {/* Tap gate — first visit only, disappears after first touch */}
-        {showTapGate && (
-          <p
-            style={{
-              fontFamily: "var(--ff-font-body)",
-              fontSize: "11px",
-              color: "var(--ff-ink-muted)",
-              margin: "var(--ff-space-4) 0 0",
-              letterSpacing: "0.06em",
-              textTransform: "uppercase",
-              animation: "ff-cursor-blink 1.4s step-end infinite",
-            }}
-          >
-            Tap to begin
-          </p>
-        )}
-
-        {/* Button — slides in after typing is done */}
-        <button
-          onClick={() => router.push("/today")}
+        <Link
+          className="ff-primary-action ff-opening-action"
+          href="/today"
           style={{
             maxWidth: "280px",
             width: "100%",
+            minHeight: "48px",
             padding: "13px 0",
             background: "var(--ff-ocean-600)",
             color: "var(--ff-white)",
@@ -205,21 +101,57 @@ export default function OpeningScreen() {
             fontSize: "14px",
             fontWeight: 500,
             letterSpacing: "0.01em",
-            cursor: showButton ? "pointer" : "default",
-            opacity: showButton ? 1 : 0,
-            transform: showButton ? "translateY(0)" : "translateY(8px)",
-            transition: "opacity 400ms ease, transform 400ms ease",
-            pointerEvents: showButton ? "auto" : "none",
+            cursor: "pointer",
+            textDecoration: "none",
+            display: "grid",
+            placeItems: "center",
           }}
         >
           {buttonLabel}
-        </button>
+        </Link>
       </div>
 
       <style>{`
-        @keyframes ff-cursor-blink {
-          0%, 100% { opacity: 1; }
-          50%       { opacity: 0; }
+        .ff-opening-breath {
+          position: relative;
+          width: 72px;
+          height: 72px;
+          display: grid;
+          place-items: center;
+        }
+        .ff-opening-breath::before,
+        .ff-opening-breath::after,
+        .ff-opening-breath span {
+          content: "";
+          position: absolute;
+          border-radius: 50%;
+        }
+        .ff-opening-breath::before {
+          inset: 0;
+          border: 1px solid var(--ff-ocean-200);
+          animation: ffOpeningRipple 3.8s ease-in-out infinite;
+        }
+        .ff-opening-breath::after {
+          inset: 12px;
+          background: var(--ff-ocean-100);
+          animation: ffOpeningRipple 3.8s ease-in-out 380ms infinite;
+        }
+        .ff-opening-breath span {
+          width: 14px;
+          height: 14px;
+          background: var(--ff-ocean-400);
+          box-shadow: 0 0 0 8px color-mix(in srgb, var(--ff-ocean-400) 12%, transparent);
+        }
+        .ff-opening-action {
+          animation: ffOpeningAction var(--ff-ease-fade) 300ms both;
+        }
+        @keyframes ffOpeningRipple {
+          0%, 100% { transform: scale(0.88); opacity: 0.5; }
+          50% { transform: scale(1.08); opacity: 1; }
+        }
+        @keyframes ffOpeningAction {
+          from { opacity: 0; transform: translateY(8px); }
+          to   { opacity: 1; transform: translateY(0); }
         }
       `}</style>
     </main>

@@ -81,11 +81,7 @@ function SessionContent() {
   const elapsedOffsetMs = suspendedInit?.elapsedMs ?? 0;
 
   const workerRef = useRef<Worker | null>(null);
-  // Seed the mount timestamp through a lazy initializer (calling Date.now()
-  // directly in useRef reads an impure value during render). The boot effect
-  // overwrites this with the elapsed-adjusted value on mount.
-  const [initialWallTime] = useState(() => Date.now());
-  const startWallTime = useRef<number>(initialWallTime);
+  const startWallTime = useRef<number>(0);
   const interruptionsRef = useRef<Interruption[]>(suspendedInit?.interruptions ?? []);
   const leftAtRef = useRef<number | null>(null);
   const sessionSavedRef = useRef(false);
@@ -176,10 +172,7 @@ function SessionContent() {
     initAudio(); // ensure AudioContext exists for completion chime even if Silence selected
 
     const initialSound = (suspendedInit?.sound as SoundName) ?? getLastSound();
-    // Client-only read of the last-used sound (localStorage) on mount — can't be
-    // a lazy state initializer since localStorage is unavailable during SSR.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setSound(initialSound);
+    const soundFrame = requestAnimationFrame(() => setSound(initialSound));
     playLoop(initialSound); // autoplay — sound already started from an explicit "Start Focusing" tap upstream
 
     startWallTime.current = Date.now() - elapsedOffsetMs;
@@ -250,6 +243,7 @@ function SessionContent() {
     }
 
     return () => {
+      cancelAnimationFrame(soundFrame);
       workerRef.current?.terminate();
       if (fallbackInterval) clearInterval(fallbackInterval);
       stopLoop();
@@ -325,6 +319,7 @@ function SessionContent() {
 
   return (
     <main
+      className="ff-screen-enter"
       style={{
         minHeight: "100dvh",
         display: "flex",
@@ -353,6 +348,7 @@ function SessionContent() {
             fontSize: "22px",
             fontWeight: 300,
             letterSpacing: "-0.02em",
+            fontVariantNumeric: "tabular-nums",
             lineHeight: 1.3,
             color: "var(--ff-ink)",
             margin: 0,
@@ -529,7 +525,7 @@ function SessionContent() {
                 alignItems: "center",
                 gap: "7px",
                 background: "var(--ff-mist-600)",
-                color: "#FFFFFF",
+                color: "var(--ff-white)",
                 border: "none",
                 borderRadius: "var(--ff-radius-pill)",
                 fontFamily: "var(--ff-font-body)",
@@ -584,6 +580,22 @@ function SessionContent() {
           10%  { opacity: 1; }
           75%  { opacity: 1; }
           100% { opacity: 0; }
+        }
+        .ff-brew-scene {
+          animation: ff-brew-arrive 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        .ff-brew-indicator {
+          animation: ff-brew-pulse 2.4s ease-in-out infinite;
+          transform-box: fill-box;
+          transform-origin: center;
+        }
+        @keyframes ff-brew-arrive {
+          from { opacity: 0; transform: translateY(12px) scale(0.96); }
+          to   { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        @keyframes ff-brew-pulse {
+          0%, 100% { opacity: 0.5; transform: scale(0.8); }
+          50% { opacity: 1; transform: scale(1.35); }
         }
         @keyframes ff-steam-sway {
           0%, 100% { transform: translateX(-1.5px) translateY(0); }
@@ -678,9 +690,9 @@ interface CupGeom {
 // Each drink gets its own vessel: a glass demitasse, a glass cappuccino cup
 // (clear walls keep the fill-as-progress story visible), and a tall iced glass.
 const CUP_GEOM: Record<DrinkKind, CupGeom> = {
-  espresso: { rimY: 148, baseY: 190, rimHalf: 26, baseHalf: 18, strokeW: 2.5, body: "#3D2618" },
-  cappuccino: { rimY: 136, baseY: 192, rimHalf: 34, baseHalf: 24, strokeW: 3, body: "#4A3221" },
-  "cold-coffee": { rimY: 34, baseY: 192, rimHalf: 29, baseHalf: 22, strokeW: 3, body: "#4A3221" },
+  espresso: { rimY: 148, baseY: 190, rimHalf: 26, baseHalf: 18, strokeW: 2.5, body: "var(--ff-coffee-body)" },
+  cappuccino: { rimY: 136, baseY: 192, rimHalf: 34, baseHalf: 24, strokeW: 3, body: "var(--ff-coffee-body)" },
+  "cold-coffee": { rimY: 34, baseY: 192, rimHalf: 29, baseHalf: 22, strokeW: 3, body: "var(--ff-coffee-body)" },
 };
 
 const CX = 100;
@@ -708,7 +720,7 @@ function BrewMachine({ variant }: { variant: "espresso" | "cappuccino" }) {
         stroke="var(--ff-ocean-600)"
         strokeWidth={2.5}
       />
-      <circle cx={CX - 27} cy={24} r={3} fill="var(--ff-ocean-400)" />
+      <circle className="ff-brew-indicator" cx={CX - 27} cy={24} r={3.5} fill="var(--ff-ocean-400)" />
       <circle cx={CX + 25} cy={24} r={6.5} fill="none" stroke="var(--ff-ocean-600)" strokeWidth={2} />
       <line
         x1={CX + 25}
@@ -779,7 +791,7 @@ function FocusBrew({
   const surfaceY = g.rimY + dy;
 
   const brewing = !isComplete && !isPaused;
-  const steamOn = fill > 0.15 || isComplete; // steam once there's coffee to steam
+  const steamOn = brewing || fill > 0.15 || isComplete;
   const clipId = `ff-cup-clip-${kind}`;
   const blurId = `ff-cup-blur-${kind}`;
 
@@ -801,6 +813,7 @@ function FocusBrew({
 
   return (
     <svg
+      className="ff-brew-scene"
       width={160 * HOT_SCALE}
       height={170 * HOT_SCALE}
       viewBox="0 0 200 212"
@@ -831,7 +844,7 @@ function FocusBrew({
       {/* Steam — once there's coffee to steam */}
       <g
         style={{
-          opacity: steamOn ? (kind === "cappuccino" ? 0.45 : 0.32) : 0,
+          opacity: steamOn ? (kind === "cappuccino" ? 0.72 : 0.58) : 0,
           transition: revealTransition,
         }}
       >
@@ -840,7 +853,7 @@ function FocusBrew({
               key={i}
               d={`M ${CX + dx} ${g.rimY - 8} q ${i === 0 ? -5 : 5} -11 0 -21 q ${i === 0 ? 5 : -5} -8 0 -16`}
               fill="none"
-              stroke="var(--ff-ocean-100)"
+              stroke="var(--ff-ocean-200)"
               strokeWidth="3"
               strokeLinecap="round"
               style={{
@@ -871,7 +884,7 @@ function FocusBrew({
               y={g.rimY - 1}
               width={(g.rimHalf + 6) * 2}
               height={3}
-              fill="#E8D4B0"
+              fill="var(--ff-coffee-highlight)"
               opacity={0.75}
             />
           )}
@@ -884,7 +897,7 @@ function FocusBrew({
                 y={g.rimY - 2}
                 width={(g.rimHalf + 6) * 2}
                 height={Math.min(8 + fill * 16, 24)}
-                fill="#EDE0C8"
+                fill="var(--ff-coffee-foam)"
                 opacity={0.82}
                 filter={`url(#${blurId})`}
                 style={{ transition: "height 1s linear" }}
@@ -895,7 +908,7 @@ function FocusBrew({
                   cy={g.rimY + 2}
                   rx={6.5}
                   ry={2}
-                  fill="#E8D4B0"
+                  fill="var(--ff-coffee-highlight)"
                   style={{
                     animation: "ff-splash 1.4s ease-in-out infinite",
                     animationPlayState: brewing ? "running" : "paused",
@@ -918,9 +931,9 @@ function FocusBrew({
               key={i}
               cx={CX + d.dx}
               cy={62}
-              rx={2.2}
-              ry={3.4}
-              fill={g.body}
+              rx={2.6}
+              ry={4.2}
+              fill="var(--ff-roast-caramel)"
               style={{
                 animation: `ff-drip 1.6s cubic-bezier(0.45, 0.05, 0.85, 0.4) ${d.delay}s infinite`,
                 animationPlayState: brewing ? "running" : "paused",
@@ -948,7 +961,7 @@ function FocusBrew({
             y={56}
             width={1.4}
             rx={0.7}
-            fill="#6E4A2E"
+            fill="var(--ff-roast-caramel)"
             opacity={0.5}
             style={{
               height: `${Math.max(surfaceY - 54, 0)}px`,
@@ -963,7 +976,7 @@ function FocusBrew({
             y={56}
             width={4.5}
             rx={2.25}
-            fill="#F4ECDC"
+            fill="var(--ff-coffee-milk)"
             style={{ height: `${Math.max(surfaceY - 54, 0)}px`, transition: "height 1s linear" }}
           />
           <rect
@@ -971,7 +984,7 @@ function FocusBrew({
             y={56}
             width={1.4}
             rx={0.7}
-            fill="#FFFFFF"
+            fill="var(--ff-white)"
             opacity={0.7}
             style={{
               height: `${Math.max(surfaceY - 54, 0)}px`,
@@ -1100,6 +1113,7 @@ function IcedCoffee({
 
   return (
     <svg
+      className="ff-brew-scene"
       width={160 * ICE_SCALE}
       height={170 * ICE_SCALE}
       viewBox="0 0 200 212"
@@ -1124,14 +1138,14 @@ function IcedCoffee({
       <g clipPath={`url(#${clipId})`}>
         <g style={{ transform: `translateY(${dy}px)`, transition: isComplete ? "transform var(--ff-ease-complete)" : "transform 1s linear" }}>
           {/* Coffee body */}
-          <rect x={CXX - RIM_HALF - 4} y={RIM_Y} width={(RIM_HALF + 4) * 2} height={fillSpan + 60} fill="#7A5334" />
+          <rect x={CXX - RIM_HALF - 4} y={RIM_Y} width={(RIM_HALF + 4) * 2} height={fillSpan + 60} fill="var(--ff-coffee-body)" />
           {/* Milk marble near the surface, blended in as milk is added */}
           <rect
             x={CXX - RIM_HALF - 4}
             y={RIM_Y - 2}
             width={(RIM_HALF + 4) * 2}
             height={26}
-            fill="#EAD9BE"
+            fill="var(--ff-coffee-foam)"
             opacity={milkOn * 0.55}
             filter={`url(#${blurId})`}
             style={{ transition: "opacity 1s ease" }}
@@ -1139,7 +1153,7 @@ function IcedCoffee({
           <path
             d={`M ${CXX - BASE_HALF} ${RIM_Y + 14} Q ${CXX} ${RIM_Y + 2} ${CXX + BASE_HALF} ${RIM_Y + 16}`}
             fill="none"
-            stroke="#F4ECDC"
+            stroke="var(--ff-coffee-milk)"
             strokeWidth={5}
             strokeLinecap="round"
             opacity={milkOn * 0.5}
@@ -1183,7 +1197,7 @@ function IcedCoffee({
       {/* Chocolate syrup — drizzled swirls on the inside of the glass */}
       <g clipPath={`url(#${clipId})`} style={{ opacity: syrupOn, transition: "opacity 900ms ease" }}>
         {syrup.map((d, i) => (
-          <path key={i} d={d} fill="none" stroke="#5B3416" strokeWidth={3} strokeLinecap="round" opacity={0.7} />
+          <path key={i} d={d} fill="none" stroke="var(--ff-coffee-deep)" strokeWidth={3} strokeLinecap="round" opacity={0.7} />
         ))}
       </g>
 
@@ -1193,7 +1207,7 @@ function IcedCoffee({
           <path
             d={`M ${CXX - 12} ${RIM_Y + 20} A 12 6 0 1 1 ${CXX + 12} ${RIM_Y + 22}`}
             fill="none"
-            stroke="#E8D9B8"
+            stroke="var(--ff-bloom-cream-400)"
             strokeWidth={2.5}
             strokeLinecap="round"
             style={{
@@ -1221,7 +1235,7 @@ function IcedCoffee({
           y1={18}
           x2={CXX + 8}
           y2={BASE_Y - 16}
-          stroke="#CBA35C"
+          stroke="var(--ff-coffee-straw)"
           strokeWidth={6}
           strokeLinecap="round"
         />
@@ -1230,7 +1244,7 @@ function IcedCoffee({
           y1={18}
           x2={CXX + 30}
           y2={10}
-          stroke="#CBA35C"
+          stroke="var(--ff-coffee-straw)"
           strokeWidth={6}
           strokeLinecap="round"
         />

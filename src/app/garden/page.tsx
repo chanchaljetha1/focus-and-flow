@@ -41,6 +41,7 @@ export default function GardenPage() {
 
   return (
     <main
+      className="ff-screen-enter"
       style={{
         minHeight: "100dvh",
         display: "flex",
@@ -102,28 +103,34 @@ export default function GardenPage() {
           <defs>
             {/* Gradient: sky */}
             <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#F0F7F8" />
-              <stop offset="100%" stopColor="#D6ECEF" />
+              <stop offset="0%" stopColor="var(--ff-ocean-50)" />
+              <stop offset="100%" stopColor="var(--ff-ocean-100)" />
             </linearGradient>
             {/* Gradient: field/ground */}
             <linearGradient id="fieldGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#DCF0EA" />
-              <stop offset="100%" stopColor="#6BB8A6" />
+              <stop offset="0%" stopColor="var(--ff-mist-100)" />
+              <stop offset="100%" stopColor="var(--ff-mist-400)" />
             </linearGradient>
             {/* Gradient: leaf */}
             <linearGradient id="leafGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#DCF0EA" />
-              <stop offset="100%" stopColor="#6BB8A6" />
+              <stop offset="0%" stopColor="var(--ff-mist-100)" />
+              <stop offset="100%" stopColor="var(--ff-mist-400)" />
             </linearGradient>
             {/* Gradient: tree canopy */}
             <linearGradient id="canopyGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#DCF0EA" />
-              <stop offset="100%" stopColor="#B0D9CC" />
+              <stop offset="0%" stopColor="var(--ff-mist-100)" />
+              <stop offset="100%" stopColor="var(--ff-mist-200)" />
             </linearGradient>
             {/* Flower tone gradients */}
             {["ocean","mist","sage","blush","cream","lavender"].map((name, i) => {
-              const tops    = ["#D6ECEF","#F4F8F6","#EAECE8","#F6E4E6","#FBF6EC","#ECE6F4"];
-              const bottoms = ["#5BAAB4","#B0D9CC","#9BA59A","#D98FA0","#E8D9B8","#B6A4D1"];
+              const tops = [
+                "var(--ff-ocean-100)", "var(--ff-mist-50)", "var(--ff-stone-100)",
+                "var(--ff-bloom-blush-100)", "var(--ff-bloom-cream-100)", "var(--ff-bloom-lavender-100)",
+              ];
+              const bottoms = [
+                "var(--ff-ocean-400)", "var(--ff-mist-200)", "var(--ff-stone-400)",
+                "var(--ff-bloom-blush-400)", "var(--ff-bloom-cream-400)", "var(--ff-bloom-lavender-400)",
+              ];
               return (
                 <linearGradient key={name} id={`petal-${name}`} x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor={tops[i]} />
@@ -230,8 +237,8 @@ function TreeSVG({ tree }: { tree: TreeConfig }) {
         width={trunkW}
         height={trunkH}
         rx="3"
-        fill="#9BA59A"
-        stroke="#6B8280"
+        fill="var(--ff-stone-400)"
+        stroke="var(--ff-stone-600)"
         strokeWidth="1"
       />
       {/* Three overlapping canopy ellipses */}
@@ -243,7 +250,7 @@ function TreeSVG({ tree }: { tree: TreeConfig }) {
           rx={canopyRx - i * 3}
           ry={Math.round((canopyRx - i * 3) * 0.8)}
           fill="url(#canopyGrad)"
-          stroke="#3A8B7A"
+          stroke="var(--ff-mist-600)"
           strokeWidth="1"
         />
       ))}
@@ -307,7 +314,7 @@ function Stem({ groundOffset }: { groundOffset: number }) {
     <line
       x1="0" y1={groundOffset}
       x2="0" y2="-30"
-      stroke="#3A8B7A"
+      stroke="var(--ff-mist-600)"
       strokeWidth="1.8"
       strokeLinecap="round"
     />
@@ -320,14 +327,14 @@ function Leaves() {
       <path
         d="M0,0 C-22,-16 -44,-10 -40,12 C-30,24 -10,22 -18,8 C-8,18 6,10 0,0 Z"
         fill="url(#leafGrad)"
-        stroke="#3A8B7A"
+        stroke="var(--ff-mist-600)"
         strokeWidth="1"
         transform="translate(0,-10) scale(0.5)"
       />
       <path
         d="M0,0 C-22,-16 -44,-10 -40,12 C-30,24 -10,22 -18,8 C-8,18 6,10 0,0 Z"
         fill="url(#leafGrad)"
-        stroke="#3A8B7A"
+        stroke="var(--ff-mist-600)"
         strokeWidth="1"
         transform="translate(0,-10) scale(-0.5,0.5)"
       />
@@ -417,7 +424,7 @@ function GhostDaisy() {
   return (
     <g transform="translate(340, 345)" opacity="0.2">
       <g transform="scale(1.6)">
-        <line x1="0" y1="0" x2="0" y2="-30" stroke="#3A8B7A" strokeWidth="1.8" strokeLinecap="round" />
+        <line x1="0" y1="0" x2="0" y2="-30" stroke="var(--ff-mist-600)" strokeWidth="1.8" strokeLinecap="round" />
         <g transform="translate(0,-47)">
           {angles.map((a) => (
             <ellipse
@@ -425,12 +432,12 @@ function GhostDaisy() {
               transform={`rotate(${a})`}
               cx="0" cy="-17" rx="4" ry="16"
               fill="none"
-              stroke="#D98FA0"
+              stroke="var(--ff-bloom-blush-400)"
               strokeWidth="1"
               strokeDasharray="3 3"
             />
           ))}
-          <circle r="8" fill="none" stroke="#D98FA0" strokeWidth="1" strokeDasharray="3 3" />
+          <circle r="8" fill="none" stroke="var(--ff-bloom-blush-400)" strokeWidth="1" strokeDasharray="3 3" />
         </g>
       </g>
     </g>

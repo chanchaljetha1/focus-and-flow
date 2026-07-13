@@ -20,7 +20,7 @@ const MESSAGES: Record<MessageContext, string[]> = {
     "Returning is the whole practice. Welcome.",
     "You showed up today. That's already a win.",
     "The gap doesn't matter. You're here now.",
-    "Focus doesn't require a perfect streak. Just this moment.",
+    "Focus doesn't require a perfect rhythm. Just this moment.",
   ],
 
   monday: [
@@ -49,7 +49,7 @@ const MESSAGES: Record<MessageContext, string[]> = {
     "Two-minute rule: just open the task. The rest will come.",
     "Your future self will thank you for this 25 minutes.",
     "Good work doesn't require a perfect day. Just this one session.",
-    "The goal isn't to be productive. It's to do what matters.",
+    "The goal isn't to do more. It's to do what matters.",
     "You've done this before. You can do it again.",
     "Focus is a practice, not a talent. You're practicing.",
     "The most important work is the work you actually do.",

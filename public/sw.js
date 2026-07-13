@@ -1,14 +1,16 @@
 // Bump this on every release: the activate handler deletes all other caches,
 // so a new name forces every installed device to drop its stale shell cache.
-const CACHE_NAME = "ff-v4";
+const CACHE_NAME = "ff-v5";
 
 const SHELL_URLS = [
   "/",
+  "/welcome",
   "/today",
   "/break",
   "/close",
   "/close/done",
   "/garden",
+  "/cafe",
   "/rhythm",
   "/onboarding",
 ];
@@ -53,6 +55,7 @@ self.addEventListener("fetch", (event) => {
 
   const isAudio = AUDIO_URLS.some((a) => url.pathname === a);
   const isStatic = url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icons/");
+  const isImage = url.pathname.startsWith("/images/");
   const isNavigation = request.mode === "navigate";
 
   if (isAudio || isStatic) {
@@ -66,15 +69,15 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (isNavigation) {
-    // Network-first, fall back to cached shell
+    // Network-first with a short ceiling, so a weak phone connection does not
+    // leave an installed app staring at a blank browser surface indefinitely.
+    event.respondWith(networkFirstNavigation(request));
+    return;
+  }
+
+  if (isImage) {
     event.respondWith(
-      fetch(request)
-        .then((res) => {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((c) => c.put(request, clone));
-          return res;
-        })
-        .catch(() => caches.match(request).then((cached) => cached ?? caches.match("/")))
+      fetchAndCache(request).catch(() => caches.match(request))
     );
     return;
   }
@@ -90,4 +93,24 @@ async function fetchAndCache(request) {
   const res = await fetch(request);
   if (res.ok) cache.put(request, res.clone());
   return res;
+}
+
+async function networkFirstNavigation(request) {
+  const network = fetch(request).then(async (res) => {
+    if (res.ok) {
+      const cache = await caches.open(CACHE_NAME);
+      await cache.put(request, res.clone());
+    }
+    return res;
+  });
+
+  const timeout = new Promise((_, reject) => {
+    setTimeout(() => reject(new Error("navigation timeout")), 4000);
+  });
+
+  try {
+    return await Promise.race([network, timeout]);
+  } catch {
+    return (await caches.match(request)) ?? (await caches.match("/"));
+  }
 }

@@ -87,17 +87,14 @@ function buildMonthWeeks(monthDate: Date): { weeks: HeatmapCell[][]; monthLabel:
   return { weeks, monthLabel };
 }
 
-// Each intensity level gets a distinct hue, not just a lighter/darker shade of
-// the same colour — a green → teal → deep-blue progression reads as "more"
-// clearly in both light and dark mode, where a single-hue ramp collapsed. The
-// filled levels are fixed hexes (not theme tokens) so the ramp stays monotonic
-// regardless of theme; only the empty cell adapts to the background.
+// The ramp progresses through the shared mist and ocean tokens so it remains
+// legible in both themes without introducing one-off colours.
 function sessionCountToColor(count: number): string {
   if (count <= 0) return "var(--ff-stone-100)";
-  if (count === 1) return "#BFE3A8"; // soft green
-  if (count === 2) return "#6BC7B0"; // mint-teal
-  if (count === 3) return "#3A9AAE"; // teal
-  return "#2E6E8E"; // deep blue
+  if (count === 1) return "var(--ff-mist-200)";
+  if (count === 2) return "var(--ff-mist-400)";
+  if (count === 3) return "var(--ff-ocean-400)";
+  return "var(--ff-ocean-600)";
 }
 
 function getTimeOfDayInsight(sessions: Session[]): string | null {
@@ -275,6 +272,7 @@ export default function RhythmPage() {
 
   return (
     <main
+      className="ff-screen-enter"
       style={{
         minHeight: "100dvh",
         display: "flex",
@@ -466,9 +464,10 @@ export default function RhythmPage() {
                   </div>
                 ))}
 
-                {weeks.flat().map((cell) => (
+                {weeks.flat().map((cell, index) => (
                   <div
                     key={cell.key}
+                    className="ff-rhythm-cell"
                     title={cell.inWindow ? cell.key : undefined}
                     style={{
                       width: "24px",
@@ -477,7 +476,8 @@ export default function RhythmPage() {
                       background: cell.inWindow
                         ? sessionCountToColor(sessionsByDate[cell.key] ?? 0)
                         : "transparent",
-                      transition: "background 0.2s ease",
+                      transition: "background var(--ff-ease-micro)",
+                      animationDelay: `${Math.min(index * 12, 480)}ms`,
                     }}
                   />
                 ))}
@@ -562,6 +562,16 @@ export default function RhythmPage() {
               </p>
             </div>
           )}
+
+          <style>{`
+            .ff-rhythm-cell {
+              animation: ffRhythmCellIn 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+            }
+            @keyframes ffRhythmCellIn {
+              from { opacity: 0; transform: scale(0.72); }
+              to   { opacity: 1; transform: scale(1); }
+            }
+          `}</style>
         </div>
       </div>
     </main>

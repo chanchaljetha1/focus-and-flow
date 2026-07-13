@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 import { getTodayDay, getDay, saveDay, addSession, getSessionCountsByTaskId, Day, DayTask } from "@/lib/db";
 import { getSessionCount } from "@/lib/progressive";
 import { getTheme, setTheme, isSoundOn, setSoundOn, Theme } from "@/lib/settings";
@@ -13,8 +14,12 @@ const VALID_DURATIONS = [15, 25, 50];
 
 function readPreferredDuration(): number {
   if (typeof window === "undefined") return 25;
-  const stored = parseInt(localStorage.getItem(DURATION_KEY) ?? "", 10);
-  return VALID_DURATIONS.includes(stored) ? stored : 25;
+  try {
+    const stored = parseInt(localStorage.getItem(DURATION_KEY) ?? "", 10);
+    return VALID_DURATIONS.includes(stored) ? stored : 25;
+  } catch {
+    return 25;
+  }
 }
 
 interface SuspendedSession {
@@ -69,8 +74,8 @@ interface TaskSlot {
   completed: boolean;
 }
 
-function emptySlot(index: number): TaskSlot {
-  return { id: `task-${index}-${Date.now()}`, name: "", sessionCount: 0, completed: false };
+function emptySlot(index: number, date = "pending"): TaskSlot {
+  return { id: `task-${date}-${index}`, name: "", sessionCount: 0, completed: false };
 }
 
 const MAX_DOTS = 4;
@@ -125,6 +130,7 @@ export default function TodayPage() {
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [sessionCount, setSessionCount] = useState(0);
   const [todayDate, setTodayDate] = useState("");
+  const [todayImage, setTodayImage] = useState("/images/today-header.png");
   const [loaded, setLoaded] = useState(false);
   const [durationMin, setDurationMin] = useState(25);
   const [suspended, setSuspended] = useState<SuspendedSession | null>(null);
@@ -143,17 +149,15 @@ export default function TodayPage() {
 
   useEffect(() => {
     const today = dateKey(0);
-    // Client-only initialization on mount: theme, sound, and duration all read
-    // localStorage, which is unavailable during SSR, so these can't be lazy
-    // state initializers.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setTodayDate(today);
-    setThemeState(getTheme());
-    setSoundOnState(isSoundOn());
-    setDurationMin(readPreferredDuration());
 
     async function load() {
       const todayDay = await getTodayDay();
+
+      setTodayDate(today);
+      setTodayImage(getTimeOfDayImage());
+      setThemeState(getTheme());
+      setSoundOnState(isSoundOn());
+      setDurationMin(readPreferredDuration());
 
       setSessionCount(getSessionCount());
 
@@ -196,7 +200,7 @@ export default function TodayPage() {
             completed: todayTask.completed ?? false,
           };
         }
-        return emptySlot(i);
+        return emptySlot(i, today);
       });
 
       setSlots(merged);
@@ -231,7 +235,14 @@ export default function TodayPage() {
       setLoaded(true);
     }
 
-    load();
+    load().catch(() => {
+      setTodayDate(today);
+      setTodayImage(getTimeOfDayImage());
+      setThemeState(getTheme());
+      setSoundOnState(isSoundOn());
+      setDurationMin(readPreferredDuration());
+      setLoaded(true);
+    });
   }, []);
 
   // Write-through to IDB on name changes, after initial load
@@ -368,6 +379,7 @@ export default function TodayPage() {
 
   return (
     <main
+      className="ff-screen-enter"
       style={{
         // Framed screen: a hairline border + soft layered shadow lift the
         // whole surface off the page for a gentle 3D card effect.
@@ -382,7 +394,7 @@ export default function TodayPage() {
         border: "1px solid var(--ff-ocean-100)",
         borderRadius: "var(--ff-radius-lg)",
         boxShadow:
-          "0 1px 2px rgba(11, 40, 48, 0.05), 0 8px 20px rgba(11, 40, 48, 0.08), 0 20px 44px rgba(11, 40, 48, 0.08)",
+          "0 1px 2px var(--ff-shadow-soft), 0 8px 20px var(--ff-shadow-soft), 0 20px 44px var(--ff-shadow-soft)",
       }}
     >
       <TodayStyles />
@@ -439,6 +451,7 @@ export default function TodayPage() {
           return (
             <div key={slot.id}>
               <div
+                className="ff-task-card"
                 onClick={() =>
                   showGhost ? handleAcceptGhost(i, ghost!) : handleCardClick(i)
                 }
@@ -454,6 +467,7 @@ export default function TodayPage() {
                   cursor: showGhost ? "pointer" : "text",
                   transition: "border-color var(--ff-ease-micro), background var(--ff-ease-micro)",
                   minHeight: "62px",
+                  animationDelay: `${80 + i * 80}ms`,
                 }}
               >
                 {/* Completion toggle — soft, reversible. Needs a named task;
@@ -462,35 +476,47 @@ export default function TodayPage() {
                   onClick={(e) => toggleComplete(i, e)}
                   aria-label={completed ? "Mark as not done" : "Mark complete"}
                   aria-disabled={!slot.name.trim()}
-                  className={completed ? "ff-check-pop" : undefined}
                   style={{
                     flexShrink: 0,
-                    width: "24px",
-                    height: "24px",
-                    borderRadius: "50%",
-                    border: `1.5px solid ${completed ? "var(--ff-mist-600)" : "var(--ff-stone-200)"}`,
-                    background: completed ? "var(--ff-mist-600)" : "transparent",
+                    width: "44px",
+                    height: "44px",
+                    border: "none",
+                    background: "transparent",
                     cursor: slot.name.trim() ? "pointer" : "text",
                     opacity: slot.name.trim() || completed ? 1 : 0.55,
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
                     padding: 0,
-                    transition: "background var(--ff-ease-micro), border-color var(--ff-ease-micro), opacity var(--ff-ease-micro)",
-                    minWidth: "24px",
+                    transition: "opacity var(--ff-ease-micro)",
+                    minWidth: "44px",
                   }}
                 >
-                  {completed && (
-                    <svg width="12" height="10" viewBox="0 0 10 8" fill="none">
-                      <path
-                        d="M1 4L3.5 6.5L9 1"
-                        stroke="white"
-                        strokeWidth="1.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
-                  )}
+                  <span
+                    className={completed ? "ff-check-circle ff-check-pop" : "ff-check-circle"}
+                    style={{
+                      width: "24px",
+                      height: "24px",
+                      borderRadius: "50%",
+                      border: `1.5px solid ${completed ? "var(--ff-mist-600)" : "var(--ff-stone-200)"}`,
+                      background: completed ? "var(--ff-mist-600)" : "transparent",
+                      display: "grid",
+                      placeItems: "center",
+                      transition: "background var(--ff-ease-micro), border-color var(--ff-ease-micro)",
+                    }}
+                  >
+                    {completed && (
+                      <svg width="12" height="10" viewBox="0 0 10 8" fill="none">
+                        <path
+                          d="M1 4L3.5 6.5L9 1"
+                          stroke="var(--ff-white)"
+                          strokeWidth="1.5"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                    )}
+                  </span>
                 </button>
 
                 {/* Continued-task glyph — ambient marker on a carried task. */}
@@ -520,6 +546,7 @@ export default function TodayPage() {
                       value={slot.name}
                       onChange={(e) => updateSlotName(i, e.target.value)}
                       onFocus={() => setSelectedIndex(i)}
+                      aria-label={`Task ${i + 1}`}
                       placeholder={i === 0 ? "What's the most important thing today?" : ""}
                       className={i === 0 ? "ff-primary-task" : undefined}
                       style={{
@@ -530,6 +557,8 @@ export default function TodayPage() {
                         background: "transparent",
                         fontFamily: "var(--ff-font-body)",
                         fontSize: "15px",
+                        minHeight: "44px",
+                        lineHeight: 1.45,
                         color: completed ? "var(--ff-ink-muted)" : "var(--ff-ink)",
                         minWidth: 0,
                         caretColor: "var(--ff-ocean-400)",
@@ -643,15 +672,16 @@ export default function TodayPage() {
           margin: "var(--ff-space-6) 0",
         }}
       >
-        <img
-          src={getTimeOfDayImage()}
+        <Image
+          src={todayImage}
           alt=""
+          fill
+          priority
+          sizes="(max-width: 480px) calc(100vw - 64px), 432px"
+          className="ff-today-visual"
           style={{
-            width: "100%",
-            height: "100%",
             objectFit: "cover",
             objectPosition: "center",
-            display: "block",
           }}
         />
         {/* Light-mode fade — hidden in dark mode via CSS */}
@@ -728,6 +758,7 @@ export default function TodayPage() {
 
       {/* Start Focusing button */}
       <button
+        className="ff-primary-action"
         onClick={handleStartFocusing}
         style={{
           width: "100%",
@@ -829,7 +860,7 @@ export default function TodayPage() {
                     padding: "var(--ff-space-4)",
                     width: "220px",
                     zIndex: 10,
-                    boxShadow: "0 4px 16px rgba(0, 0, 0, 0.12)",
+                    boxShadow: "0 4px 16px var(--ff-shadow-popover)",
                   }}
                 >
                   <p
@@ -1005,11 +1036,27 @@ function TodayStyles() {
       .ff-strike-on::after {
         transform: scaleX(1);
       }
+      .ff-task-card {
+        animation: ffTaskCardIn var(--ff-ease-lift) both;
+      }
+      .ff-today-visual {
+        animation: ffTodayImageBreathe 10s ease-in-out infinite alternate;
+        transform-origin: center;
+        will-change: transform;
+      }
       /* A small settle when the circle fills. */
       @keyframes ffCheckPop {
         0%   { transform: scale(0.85); }
         60%  { transform: scale(1.12); }
         100% { transform: scale(1); }
+      }
+      @keyframes ffTaskCardIn {
+        from { opacity: 0; transform: translateY(10px); }
+        to   { opacity: 1; transform: translateY(0); }
+      }
+      @keyframes ffTodayImageBreathe {
+        from { transform: scale(1); }
+        to   { transform: scale(1.025); }
       }
       .ff-check-pop {
         animation: ffCheckPop 300ms ease-out;

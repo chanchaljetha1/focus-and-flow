@@ -1,24 +1,9 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
-
-function subscribeOnline(callback: () => void): () => void {
-  window.addEventListener("offline", callback);
-  window.addEventListener("online", callback);
-  return () => {
-    window.removeEventListener("offline", callback);
-    window.removeEventListener("online", callback);
-  };
-}
+import { useEffect, useState } from "react";
 
 export default function PwaInit() {
-  // Offline detection as an external store — reads navigator.onLine on the
-  // client and re-renders on online/offline events. Server snapshot is online.
-  const offline = useSyncExternalStore(
-    subscribeOnline,
-    () => !navigator.onLine,
-    () => false
-  );
+  const [offline, setOffline] = useState(false);
 
   useEffect(() => {
     // Register service worker — production only. In dev the shell cache serves
@@ -27,7 +12,8 @@ export default function PwaInit() {
     if ("serviceWorker" in navigator) {
       if (process.env.NODE_ENV === "production") {
         navigator.serviceWorker
-          .register("/sw.js")
+          .register("/sw.js", { updateViaCache: "none" })
+          .then((registration) => registration.update())
           .catch(() => {
             // SW registration failed — app still works, just no offline support
           });
@@ -38,6 +24,18 @@ export default function PwaInit() {
         });
       }
     }
+
+    // Offline detection
+    const frame = requestAnimationFrame(() => setOffline(!navigator.onLine));
+    const handleOffline = () => setOffline(true);
+    const handleOnline = () => setOffline(false);
+    window.addEventListener("offline", handleOffline);
+    window.addEventListener("online", handleOnline);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("offline", handleOffline);
+      window.removeEventListener("online", handleOnline);
+    };
   }, []);
 
   if (!offline) return null;

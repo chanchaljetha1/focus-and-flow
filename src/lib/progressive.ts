@@ -10,12 +10,20 @@ export const MILESTONES = {
 
 export function getSessionCount(): number {
   if (typeof window === "undefined") return 0;
-  return parseInt(localStorage.getItem(STORAGE_KEY) ?? "0", 10);
+  try {
+    return parseInt(localStorage.getItem(STORAGE_KEY) ?? "0", 10);
+  } catch {
+    return 0;
+  }
 }
 
 export function incrementSessionCount(): number {
   const next = getSessionCount() + 1;
-  localStorage.setItem(STORAGE_KEY, String(next));
+  try {
+    localStorage.setItem(STORAGE_KEY, String(next));
+  } catch {
+    // The completed session is still persisted in IndexedDB when available.
+  }
   return next;
 }
 

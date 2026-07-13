@@ -140,7 +140,11 @@ export async function playLoop(name: SoundName): Promise<void> {
   currentSource = source;
   currentGain = gainNode;
 
-  localStorage.setItem(STORAGE_KEY, name);
+  try {
+    localStorage.setItem(STORAGE_KEY, name);
+  } catch {
+    // Remembering the sound is optional; playback has already started.
+  }
 }
 
 export async function playCompletionSound(): Promise<void> {
@@ -258,9 +262,13 @@ export async function preloadAll(): Promise<void> {
 
 export function getLastSound(): SoundName {
   if (typeof window === "undefined") return "quiet-momentum";
-  const stored = localStorage.getItem(STORAGE_KEY);
-  if (stored && ([...SOUNDS, "silence"] as string[]).includes(stored)) {
-    return stored as SoundName;
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (stored && ([...SOUNDS, "silence"] as string[]).includes(stored)) {
+      return stored as SoundName;
+    }
+  } catch {
+    return "quiet-momentum";
   }
   return "quiet-momentum";
 }
