@@ -96,15 +96,14 @@ export default function OpeningScreen() {
       setShowTapGate(true);
 
       const resume = () => {
-        ctx.resume().then(() => {
-          setShowTapGate(false);
-          startTyping();
-        }).catch(() => {
-          setShowTapGate(false);
-          startTyping();
-        });
         document.removeEventListener("pointerdown", resume);
         document.removeEventListener("keydown", resume);
+        // Advance the UI synchronously — never wait on audio. On iOS Safari
+        // ctx.resume() can hang without resolving or rejecting, which would
+        // otherwise freeze the screen on the tap gate. Audio is best-effort.
+        setShowTapGate(false);
+        startTyping();
+        ctx.resume().catch(() => { /* audio stays silent — UI already moved on */ });
       };
       document.addEventListener("pointerdown", resume);
       document.addEventListener("keydown", resume);
@@ -124,6 +123,7 @@ export default function OpeningScreen() {
         flexDirection: "column",
         alignItems: "center",
         justifyContent: "center",
+        touchAction: "manipulation",
         padding: "var(--ff-padding-screen)",
         background: [
           "radial-gradient(ellipse at 30% 20%, rgba(108, 184, 166, 0.13), transparent 55%)",
