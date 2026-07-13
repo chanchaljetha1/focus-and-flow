@@ -1,9 +1,24 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
+
+function subscribeOnline(callback: () => void): () => void {
+  window.addEventListener("offline", callback);
+  window.addEventListener("online", callback);
+  return () => {
+    window.removeEventListener("offline", callback);
+    window.removeEventListener("online", callback);
+  };
+}
 
 export default function PwaInit() {
-  const [offline, setOffline] = useState(false);
+  // Offline detection as an external store — reads navigator.onLine on the
+  // client and re-renders on online/offline events. Server snapshot is online.
+  const offline = useSyncExternalStore(
+    subscribeOnline,
+    () => !navigator.onLine,
+    () => false
+  );
 
   useEffect(() => {
     // Register service worker — production only. In dev the shell cache serves
@@ -23,17 +38,6 @@ export default function PwaInit() {
         });
       }
     }
-
-    // Offline detection
-    setOffline(!navigator.onLine);
-    const handleOffline = () => setOffline(true);
-    const handleOnline = () => setOffline(false);
-    window.addEventListener("offline", handleOffline);
-    window.addEventListener("online", handleOnline);
-    return () => {
-      window.removeEventListener("offline", handleOffline);
-      window.removeEventListener("online", handleOnline);
-    };
   }, []);
 
   if (!offline) return null;

@@ -135,14 +135,19 @@ function CafeCorner() {
     backTimer.current = setTimeout(() => setBackVisible(false), 3000);
   }, []);
   useEffect(() => {
-    wakeBack();
+    // backVisible already starts true; only the fade timer needs arming on mount
+    // (calling wakeBack here would setState synchronously in the effect body).
+    backTimer.current = setTimeout(() => setBackVisible(false), 3000);
     return () => {
       if (backTimer.current) clearTimeout(backTimer.current);
     };
-  }, [wakeBack]);
+  }, []);
 
   // ── Vertical pan with rubber-band limits. panY is applied to the scene group.
   const [panY, setPanY] = useState(0);
+  // Mirrors drag.current.active as state so the cursor/transition styles can read
+  // it during render (a ref read during render is stale-prone and lint-flagged).
+  const [dragging, setDragging] = useState(false);
   const drag = useRef<{ startY: number; startPan: number; active: boolean }>({
     startY: 0,
     startPan: 0,
@@ -164,6 +169,7 @@ function CafeCorner() {
 
   const onPointerDown = (e: ReactPointerEvent) => {
     drag.current = { startY: e.clientY, startPan: panY, active: true };
+    setDragging(true);
     (e.target as Element).setPointerCapture?.(e.pointerId);
     wakeBack();
   };
@@ -174,6 +180,7 @@ function CafeCorner() {
   };
   const onPointerUp = () => {
     drag.current.active = false;
+    setDragging(false);
     // Spring back inside the range.
     setPanY((p) => Math.max(-PAN_RANGE, Math.min(PAN_RANGE, p)));
   };
@@ -217,7 +224,7 @@ function CafeCorner() {
         overflow: "hidden",
         background: "var(--ff-cafe-bg)",
         touchAction: "none",
-        cursor: drag.current.active ? "grabbing" : "grab",
+        cursor: dragging ? "grabbing" : "grab",
       }}
     >
       {/* The whole corner is shown contained (no side-cropping); the letterbox
@@ -229,7 +236,7 @@ function CafeCorner() {
           position: "absolute",
           inset: 0,
           transform: `translateY(${panY}px)`,
-          transition: drag.current.active ? "none" : "transform 320ms cubic-bezier(0.22,1,0.36,1)",
+          transition: dragging ? "none" : "transform 320ms cubic-bezier(0.22,1,0.36,1)",
           willChange: "transform",
         }}
       >
