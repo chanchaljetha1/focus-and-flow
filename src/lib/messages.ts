@@ -67,14 +67,6 @@ const MESSAGES: Record<MessageContext, string[]> = {
   ],
 };
 
-function isSameDay(a: Date, b: Date): boolean {
-  return (
-    a.getFullYear() === b.getFullYear() &&
-    a.getMonth() === b.getMonth() &&
-    a.getDate() === b.getDate()
-  );
-}
-
 function daysBetween(a: Date, b: Date): number {
   const ms = Math.abs(b.getTime() - a.getTime());
   return Math.floor(ms / (1000 * 60 * 60 * 24));

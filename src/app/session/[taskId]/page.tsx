@@ -81,7 +81,11 @@ function SessionContent() {
   const elapsedOffsetMs = suspendedInit?.elapsedMs ?? 0;
 
   const workerRef = useRef<Worker | null>(null);
-  const startWallTime = useRef<number>(Date.now());
+  // Seed the mount timestamp through a lazy initializer (calling Date.now()
+  // directly in useRef reads an impure value during render). The boot effect
+  // overwrites this with the elapsed-adjusted value on mount.
+  const [initialWallTime] = useState(() => Date.now());
+  const startWallTime = useRef<number>(initialWallTime);
   const interruptionsRef = useRef<Interruption[]>(suspendedInit?.interruptions ?? []);
   const leftAtRef = useRef<number | null>(null);
   const sessionSavedRef = useRef(false);
@@ -172,6 +176,9 @@ function SessionContent() {
     initAudio(); // ensure AudioContext exists for completion chime even if Silence selected
 
     const initialSound = (suspendedInit?.sound as SoundName) ?? getLastSound();
+    // Client-only read of the last-used sound (localStorage) on mount — can't be
+    // a lazy state initializer since localStorage is unavailable during SSR.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setSound(initialSound);
     playLoop(initialSound); // autoplay — sound already started from an explicit "Start Focusing" tap upstream
 

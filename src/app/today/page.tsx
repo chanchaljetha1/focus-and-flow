@@ -143,6 +143,10 @@ export default function TodayPage() {
 
   useEffect(() => {
     const today = dateKey(0);
+    // Client-only initialization on mount: theme, sound, and duration all read
+    // localStorage, which is unavailable during SSR, so these can't be lazy
+    // state initializers.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setTodayDate(today);
     setThemeState(getTheme());
     setSoundOnState(isSoundOn());
@@ -238,7 +242,6 @@ export default function TodayPage() {
       return;
     }
 
-    const today = dateKey(0);
     getTodayDay().then((todayDay) => {
       const updated: Day = {
         ...todayDay,

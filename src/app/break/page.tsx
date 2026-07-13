@@ -75,6 +75,9 @@ function BreakContent() {
   }, []);
 
   useEffect(() => {
+    // Client-only read of the persisted counter on mount — localStorage is
+    // unavailable during SSR, so this can't be a lazy state initializer.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setSessionCount(getSessionCount());
 
     intervalRef.current = setInterval(() => {
