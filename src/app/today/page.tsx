@@ -368,19 +368,14 @@ export default function TodayPage() {
 
   return (
     <main
+      className="ff-today-screen"
       style={{
         // Framed screen: a hairline border + soft layered shadow lift the
         // whole surface off the page for a gentle 3D card effect.
-        minHeight: "calc(100dvh - 2 * var(--ff-space-3))",
         display: "flex",
         flexDirection: "column",
-        padding: "var(--ff-padding-screen)",
-        maxWidth: "480px",
-        margin: "var(--ff-space-3) auto",
-        width: "calc(100% - 2 * var(--ff-space-3))",
         background: "var(--ff-bg)",
         border: "1px solid var(--ff-ocean-100)",
-        borderRadius: "var(--ff-radius-lg)",
         boxShadow:
           "0 1px 2px rgba(11, 40, 48, 0.05), 0 8px 20px rgba(11, 40, 48, 0.08), 0 20px 44px rgba(11, 40, 48, 0.08)",
       }}
@@ -388,6 +383,7 @@ export default function TodayPage() {
       <TodayStyles />
       {/* Heading */}
       <h1
+        className="ff-today-title"
         style={{
           fontFamily: "var(--ff-font-display)",
           fontSize: "22px",
@@ -402,6 +398,7 @@ export default function TodayPage() {
 
       {/* Date label */}
       <p
+        className="ff-today-date"
         style={{
           fontFamily: "var(--ff-font-body)",
           fontSize: "11px",
@@ -416,7 +413,10 @@ export default function TodayPage() {
       </p>
 
       {/* Task cards */}
-      <div style={{ display: "flex", flexDirection: "column", gap: "var(--ff-gap-tasks)" }}>
+      <div
+        className="ff-today-tasks"
+        style={{ display: "flex", flexDirection: "column", gap: "var(--ff-today-task-gap)" }}
+      >
         {slots.map((slot, i) => {
           const isSelected = selectedIndex === i;
           const completed = slot.completed;
@@ -439,6 +439,7 @@ export default function TodayPage() {
           return (
             <div key={slot.id}>
               <div
+                className="ff-today-task-card"
                 onClick={() =>
                   showGhost ? handleAcceptGhost(i, ghost!) : handleCardClick(i)
                 }
@@ -446,14 +447,14 @@ export default function TodayPage() {
                   display: "flex",
                   alignItems: "center",
                   // ~20% up from the shared card padding (16px 20px) + 52px height.
-                  padding: "20px 24px",
+                  padding: "var(--ff-today-card-padding)",
                   background: cardBg,
                   border: `0.5px solid ${cardBorder}`,
                   borderRadius: "var(--ff-radius-md)",
                   gap: "var(--ff-space-3)",
                   cursor: showGhost ? "pointer" : "text",
                   transition: "border-color var(--ff-ease-micro), background var(--ff-ease-micro)",
-                  minHeight: "62px",
+                  minHeight: "var(--ff-today-card-height)",
                 }}
               >
                 {/* Completion toggle — soft, reversible. Needs a named task;
@@ -633,14 +634,15 @@ export default function TodayPage() {
 
       {/* Today image — flex: 1 fills space between tasks and Start button */}
       <div
+        className="ff-today-image"
         style={{
           position: "relative",
           flex: 1,
           width: "100%",
-          minHeight: "120px",
+          minHeight: "var(--ff-today-image-height)",
           borderRadius: "var(--ff-radius-md)",
           overflow: "hidden",
-          margin: "var(--ff-space-6) 0",
+          margin: "var(--ff-today-image-margin) 0",
         }}
       >
         <img
@@ -687,10 +689,11 @@ export default function TodayPage() {
 
       {/* Duration selector */}
       <div
+        className="ff-today-duration"
         style={{
           display: "flex",
           gap: "var(--ff-space-2)",
-          marginBottom: "var(--ff-space-3)",
+          marginBottom: "var(--ff-today-control-gap)",
         }}
       >
         {DURATIONS.map((d) => {
@@ -728,6 +731,7 @@ export default function TodayPage() {
 
       {/* Start Focusing button */}
       <button
+        className="ff-today-start"
         onClick={handleStartFocusing}
         style={{
           width: "100%",
@@ -749,12 +753,13 @@ export default function TodayPage() {
 
       {/* Footer row: close the day + rhythm link + settings + garden icon */}
       <div
+        className="ff-today-footer"
         style={{
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
-          marginTop: "var(--ff-space-4)",
-          paddingBottom: "var(--ff-space-2)",
+          marginTop: "var(--ff-today-footer-gap)",
+          paddingBottom: "var(--ff-today-footer-padding)",
         }}
       >
         <button
@@ -968,6 +973,85 @@ export default function TodayPage() {
 function TodayStyles() {
   return (
     <style>{`
+      .ff-today-screen {
+        --ff-today-task-gap: var(--ff-gap-tasks);
+        --ff-today-card-padding: 20px 24px;
+        --ff-today-card-height: 62px;
+        --ff-today-image-height: 120px;
+        --ff-today-image-margin: var(--ff-space-6);
+        --ff-today-control-gap: var(--ff-space-3);
+        --ff-today-footer-gap: var(--ff-space-4);
+        --ff-today-footer-padding: var(--ff-space-2);
+
+        height: 100dvh;
+        min-height: 0;
+        width: 100%;
+        max-width: 480px;
+        margin: 0 auto;
+        padding:
+          max(var(--ff-space-4), env(safe-area-inset-top))
+          max(var(--ff-space-4), env(safe-area-inset-right))
+          max(var(--ff-space-4), env(safe-area-inset-bottom))
+          max(var(--ff-space-4), env(safe-area-inset-left));
+        border-radius: 0;
+        overflow: hidden;
+      }
+
+      @media (min-width: 520px) {
+        .ff-today-screen {
+          height: calc(100dvh - 2 * var(--ff-space-3));
+          width: calc(100% - 2 * var(--ff-space-3));
+          margin: var(--ff-space-3) auto;
+          padding: var(--ff-padding-screen);
+          border-radius: var(--ff-radius-lg);
+        }
+      }
+
+      @media (max-height: 760px) {
+        .ff-today-screen {
+          --ff-today-task-gap: 6px;
+          --ff-today-card-padding: 12px 16px;
+          --ff-today-card-height: 52px;
+          --ff-today-image-height: 64px;
+          --ff-today-image-margin: var(--ff-space-3);
+          --ff-today-control-gap: 6px;
+          --ff-today-footer-gap: var(--ff-space-1);
+          --ff-today-footer-padding: 0px;
+
+          padding-top: max(var(--ff-space-3), env(safe-area-inset-top));
+          padding-bottom: max(var(--ff-space-3), env(safe-area-inset-bottom));
+        }
+
+        .ff-today-title {
+          margin-bottom: var(--ff-space-1) !important;
+        }
+
+        .ff-today-date {
+          margin-bottom: var(--ff-space-3) !important;
+        }
+      }
+
+      @media (max-height: 620px) {
+        .ff-today-screen {
+          --ff-today-control-gap: var(--ff-space-1);
+          padding-top: max(var(--ff-space-2), env(safe-area-inset-top));
+          padding-bottom: max(var(--ff-space-2), env(safe-area-inset-bottom));
+        }
+
+        .ff-today-image {
+          display: none;
+        }
+
+        .ff-today-title {
+          font-size: 20px !important;
+          line-height: 1.2;
+        }
+
+        .ff-today-date {
+          margin-bottom: var(--ff-space-2) !important;
+        }
+      }
+
       .ff-primary-task::placeholder {
         font-size: 11px;
         font-style: italic;
